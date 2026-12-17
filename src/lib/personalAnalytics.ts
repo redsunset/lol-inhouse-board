@@ -5,6 +5,7 @@ import type {
   Position,
 } from '../types/rofl';
 import { analyzeMatchEfficiency } from './analytics';
+import { resolveMyPlayersInMatch } from './myAccounts';
 
 export interface PersonalMatchEntry {
   match: ParsedMatch;
@@ -80,7 +81,7 @@ export function aggregatePersonalStats(
   const entries: PersonalMatchEntry[] = [];
 
   for (const match of sorted) {
-    const myPlayers = match.players.filter((p) => myAccountKeys.has(p.playerKey));
+    const myPlayers = resolveMyPlayersInMatch(match, myAccountKeys);
     if (myPlayers.length === 0) continue;
     const allMetrics = analyzeMatchEfficiency(match);
     const metricMap = new Map(allMetrics.map((m) => [`${m.team}:${m.playerKey}`, m]));

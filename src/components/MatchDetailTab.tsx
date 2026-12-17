@@ -9,6 +9,7 @@ import {
   Swords,
   Star,
   ArrowLeftRight,
+  UserCheck,
 } from 'lucide-react';
 import type {
   InhouseGroup,
@@ -20,6 +21,11 @@ import type {
 } from '../types/rofl';
 import { resolveMatchGroupId } from '../lib/inhouseGroups';
 import {
+  isMyPlayerInMatch,
+  NO_MY_ACCOUNT_OVERRIDE,
+  resolveMyPlayersInMatch,
+} from '../lib/myAccounts';
+import {
   analyzeMatchEfficiency,
   buildLaneMatchups,
   formatDuration,
@@ -29,6 +35,7 @@ import {
 import { ChampionIcon, ItemIconRow } from './LoLAssets';
 
 interface MatchDetailTabProps {
+  mode: MatchCategory;
   matches: ParsedMatch[];
   inhouseGroups: InhouseGroup[];
   myAccountSet: Set<string>;
@@ -36,11 +43,35 @@ interface MatchDetailTabProps {
   onSelectMatchId: (id: string) => void;
   onDeleteMatch: (id: string) => void;
   onMoveMatch: (id: string, target: { category: MatchCategory; inhouseGroupId?: string }) => void;
+  onOverrideMatchAccount: (id: string, playerKeyOverride?: string) => void;
+}
+
+function getPersonalResultBadge(
+  match: ParsedMatch,
+  myPlayers: PlayerMatchStats[]
+): { label: string; className: string } {
+  if (myPlayers.length > 0) {
+    const allWin = myPlayers.every((p) => p.win);
+    const allLose = myPlayers.every((p) => !p.win);
+    if (allWin) {
+      return { label: '승리', className: 'bg-sky-500/20 text-sky-300' };
+    }
+    if (allLose) {
+      return { label: '패배', className: 'bg-rose-500/20 text-rose-300' };
+    }
+    return { label: '계정 중복', className: 'bg-amber-500/20 text-amber-300' };
+  }
+  if (match.myPlayerKeyOverride === NO_MY_ACCOUNT_OVERRIDE) {
+    return { label: '제외됨', className: 'bg-slate-800 text-slate-400' };
+  }
+  return { label: '미지정', className: 'bg-slate-800 text-slate-400' };
 }
 
 function buildAiReviewPrompt(
   match: ParsedMatch,
-  metrics: PlayerEfficiencyMetrics[]
+  metrics: PlayerEfficiencyMetrics[],
+  mode: MatchCategory,
+  myAccountSet: Set<string>
 ): string {
   const metricMap = new Map(metrics.map((m) => [`${m.team}:${m.playerKey}`, m]));
   const formatTeam = (team: TeamId, label: string) => {
@@ -48,13 +79,16 @@ function buildAiReviewPrompt(
     const lines = list.map((p) => {
       const m = metricMap.get(`${team}:${p.playerKey}`);
       const badges = m?.badges.map((b) => b.label).join(', ') || '없음';
-      return `- [${POSITION_LABELS[p.position]}] ${p.name} (${p.champion}): ${p.kills}/${p.deaths}/${p.assists}, CS ${p.cs}, 골드 ${p.goldEarned}, 딜량 ${p.damageToChampions} (1k골드당 ${Math.round(m?.dmgPer1kGold ?? 0)}딜, 효율 ${(m?.efficiencyRatio ?? 1).toFixed(2)}x), 시야 ${p.visionScore}(핑와 ${p.controlWardsBought}), 사망시간비율 ${(m?.deadTimeRatio ?? 0).toFixed(1)}% | 태그: ${m?.roleTag ?? '-'} | 뱃지: ${badges}`;
+      const meTag = isMyPlayerInMatch(match, p.playerKey, myAccountSet) ? ' [ME]' : '';
+      return `- [${POSITION_LABELS[p.position]}] ${p.name}${meTag} (${p.champion}): ${p.kills}/${p.deaths}/${p.assists}, CS ${p.cs}, 골드 ${p.goldEarned}, 딜량 ${p.damageToChampions} (1k골드당 ${Math.round(m?.dmgPer1kGold ?? 0)}딜, 효율 ${(m?.efficiencyRatio ?? 1).toFixed(2)}x), 시야 ${p.visionScore}(핑와 ${p.controlWardsBought}), 사망시간비율 ${(m?.deadTimeRatio ?? 0).toFixed(1)}% | 태그: ${m?.roleTag ?? '-'} | 뱃지: ${badges}`;
     });
     return `### ${label} (${match.winningTeam === team ? '승리' : '패배'})\n${lines.join('\n')}`;
   };
 
+  const matchTypeLabel = mode === 'personal' ? '개인 전적 경기' : '5:5 내전 경기';
+
   return [
-    `다음 리그 오브 레전드 5:5 내전 경기(.rofl 메타데이터)를 분석해서, 승패 요인·핵심 캐리·아쉬웠던 플레이어(범인)와 다음 판 개선 포인트를 재미있고 날카롭게 요약해줘.`,
+    `다음 리그 오브 레전드 ${matchTypeLabel}(.rofl 메타데이터)를 분석해서, 승패 요인·핵심 캐리·아쉬웠던 플레이어(범인)와 다음 판 개선 포인트를 재미있고 날카롭게 요약해줘.`,
     `- 경기 ID: ${match.id} | 시간: ${formatDuration(match.gameDurationSec)} | 패치: ${match.gameVersion}`,
     '',
     formatTeam(100, '블루팀'),
@@ -64,6 +98,7 @@ function buildAiReviewPrompt(
 }
 
 export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
+  mode,
   matches,
   inhouseGroups,
   myAccountSet,
@@ -71,6 +106,7 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
   onSelectMatchId,
   onDeleteMatch,
   onMoveMatch,
+  onOverrideMatchAccount,
 }) => {
   const [copied, setCopied] = useState(false);
 
@@ -106,7 +142,9 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
 
   const handleCopyPrompt = async () => {
     try {
-      await navigator.clipboard.writeText(buildAiReviewPrompt(selectedMatch, metrics));
+      await navigator.clipboard.writeText(
+        buildAiReviewPrompt(selectedMatch, metrics, mode, myAccountSet)
+      );
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -114,10 +152,20 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
     }
   };
 
+  const selectedMyPlayers = resolveMyPlayersInMatch(selectedMatch, myAccountSet);
+  const selectedPersonalBadge =
+    mode === 'personal' ? getPersonalResultBadge(selectedMatch, selectedMyPlayers) : null;
+  const bluePlayers = selectedMatch.players.filter((p) => p.team === 100);
+  const redPlayers = selectedMatch.players.filter((p) => p.team === 200);
+  const hasManualAccountOverride = Boolean(selectedMatch.myPlayerKeyOverride);
+
   const renderTeamTable = (team: TeamId) => {
     const isBlue = team === 100;
     const isWin = selectedMatch.winningTeam === team;
     const teamPlayers = selectedMatch.players.filter((p) => p.team === team);
+    const isMyTeam =
+      mode === 'personal' &&
+      teamPlayers.some((p) => isMyPlayerInMatch(selectedMatch, p.playerKey, myAccountSet));
     const totalKills = teamPlayers.reduce((s, p) => s + p.kills, 0);
     const totalGold = teamPlayers.reduce((s, p) => s + p.goldEarned, 0);
     const maxDmg = Math.max(1, ...selectedMatch.players.map((p) => p.damageToChampions));
@@ -141,12 +189,17 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
             >
               {isBlue ? '블루팀' : '레드팀'}
             </span>
+            {isMyTeam && (
+              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">
+                내 팀
+              </span>
+            )}
             <span
               className={`text-xs font-bold ${
                 isWin ? 'text-emerald-400' : 'text-slate-400'
               }`}
             >
-              {isWin ? 'VICTORY' : 'DEFEAT'}
+              {mode === 'personal' ? (isWin ? '승리' : '패배') : isWin ? 'VICTORY' : 'DEFEAT'}
             </span>
           </div>
           <div className="flex items-center gap-4 text-xs font-mono text-slate-400">
@@ -175,11 +228,12 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                 const m = metricMap.get(`${team}:${p.playerKey}`);
                 const dmgPct = (p.damageToChampions / maxDmg) * 100;
                 const eff = m?.efficiencyRatio ?? 1;
-                const isMe = myAccountSet.has(p.playerKey);
+                const isMe = isMyPlayerInMatch(selectedMatch, p.playerKey, myAccountSet);
+                const isDirectOverride = selectedMatch.myPlayerKeyOverride === p.playerKey;
                 return (
                   <tr
                     key={p.playerKey}
-                    className={`transition whitespace-nowrap ${
+                    className={`group transition whitespace-nowrap ${
                       isMe
                         ? 'bg-emerald-500/12 hover:bg-emerald-500/18'
                         : 'hover:bg-slate-800/30'
@@ -194,11 +248,28 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                               {POSITION_LABELS[p.position]}
                             </span>
                             {isMe && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-extrabold">
-                                ME
+                              <span
+                                className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-extrabold"
+                                title={
+                                  isDirectOverride
+                                    ? '이 경기에서 직접 지정된 내 계정'
+                                    : '전역 내 계정 설정으로 자동 인식'
+                                }
+                              >
+                                {isDirectOverride ? 'ME · 지정' : 'ME'}
                               </span>
                             )}
                             <span className="font-bold text-white">{p.name}</span>
+                            {!isMe && (
+                              <button
+                                type="button"
+                                onClick={() => onOverrideMatchAccount(selectedMatch.id, p.playerKey)}
+                                className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-emerald-500/20 text-slate-400 hover:text-emerald-300 border border-slate-700 hover:border-emerald-500/40 transition cursor-pointer"
+                                title="이 경기에서 이 플레이어를 내 계정(ME)으로 지정"
+                              >
+                                나로 지정
+                              </button>
+                            )}
                             {m?.roleTag === 'MVP' && (
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-extrabold">
                                 MVP
@@ -330,6 +401,20 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
               month: 'short',
               day: 'numeric',
             });
+            const myPlayers = resolveMyPlayersInMatch(m, myAccountSet);
+            const resultBadge =
+              mode === 'personal'
+                ? getPersonalResultBadge(m, myPlayers)
+                : {
+                    label: m.winningTeam === 100 ? '블루팀 승' : '레드팀 승',
+                    className:
+                      m.winningTeam === 100
+                        ? 'bg-sky-500/20 text-sky-300'
+                        : 'bg-rose-500/20 text-rose-300',
+                  };
+            const isManualOverride =
+              Boolean(m.myPlayerKeyOverride) &&
+              m.myPlayerKeyOverride !== NO_MY_ACCOUNT_OVERRIDE;
             return (
               <div
                 key={m.id}
@@ -341,14 +426,8 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-[11px] font-bold px-2 py-0.5 rounded ${
-                      m.winningTeam === 100
-                        ? 'bg-sky-500/20 text-sky-300'
-                        : 'bg-rose-500/20 text-rose-300'
-                    }`}
-                  >
-                    {m.winningTeam === 100 ? '블루팀 승' : '레드팀 승'}
+                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded ${resultBadge.className}`}>
+                    {resultBadge.label}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[11px] text-slate-400 font-mono">
@@ -368,9 +447,9 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                   </div>
                 </div>
                 <div className="mt-2 flex items-center gap-1.5 min-w-0">
-                  {m.players.some((p) => myAccountSet.has(p.playerKey)) && (
+                  {myPlayers.length > 0 && (
                     <span className="text-[9px] px-1 py-0.5 rounded bg-emerald-500 text-slate-950 font-extrabold shrink-0">
-                      ME
+                      {isManualOverride ? 'ME·지정' : 'ME'}
                     </span>
                   )}
                   <span className="text-xs font-semibold text-slate-200 truncate">
@@ -392,7 +471,14 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
         {/* Header Bar */}
         <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedPersonalBadge && (
+                <span
+                  className={`text-xs font-extrabold px-2 py-0.5 rounded ${selectedPersonalBadge.className}`}
+                >
+                  {selectedPersonalBadge.label}
+                </span>
+              )}
               <h2 className="text-base font-bold text-white">{selectedMatch.fileName}</h2>
               {selectedMatch.isSample && (
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
@@ -406,6 +492,54 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <label
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                hasManualAccountOverride
+                  ? 'bg-emerald-500/15 hover:bg-emerald-500/20 text-emerald-200 border-emerald-500/45'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+              title="이 경기에서만 내가 플레이한 계정을 직접 지정할 수 있습니다"
+            >
+              <UserCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="text-slate-400 text-[11px]">내 계정:</span>
+              <select
+                value={selectedMatch.myPlayerKeyOverride ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  onOverrideMatchAccount(selectedMatch.id, val === '' ? undefined : val);
+                }}
+                className="bg-transparent text-slate-100 text-xs font-semibold outline-none cursor-pointer max-w-[180px]"
+              >
+                <option value="" className="bg-slate-900 text-slate-200">
+                  자동 (내 계정 설정)
+                </option>
+                <optgroup label="블루팀" className="bg-slate-900 text-sky-300">
+                  {bluePlayers.map((p) => (
+                    <option
+                      key={`blue-${p.playerKey}`}
+                      value={p.playerKey}
+                      className="bg-slate-900 text-slate-100"
+                    >
+                      [{POSITION_LABELS[p.position]}] {p.name} ({p.champion})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="레드팀" className="bg-slate-900 text-rose-300">
+                  {redPlayers.map((p) => (
+                    <option
+                      key={`red-${p.playerKey}`}
+                      value={p.playerKey}
+                      className="bg-slate-900 text-slate-100"
+                    >
+                      [{POSITION_LABELS[p.position]}] {p.name} ({p.champion})
+                    </option>
+                  ))}
+                </optgroup>
+                <option value={NO_MY_ACCOUNT_OVERRIDE} className="bg-slate-900 text-slate-400">
+                  내 계정 없음 (제외)
+                </option>
+              </select>
+            </label>
             <label
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
               title="이 경기를 다른 내전 세션이나 개인 전적 칸으로 이동"

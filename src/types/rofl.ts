@@ -83,6 +83,13 @@ export interface ParsedMatch {
   category?: MatchCategory;
   /** 내전 세션(그룹) ID (미지정 시 기본 첫 번째 세션으로 간주) */
   inhouseGroupId?: string;
+  /**
+   * 이 경기에서 내 계정(ME)을 직접 지정하는 오버라이드 값
+   * - undefined: 자동 감지 (전역 내 계정 목록 사용)
+   * - '__NONE__': 이 경기는 내 계정 없음 (개인 전적 집계 제외)
+   * - 그 외 playerKey: 해당 플레이어만 이 경기의 내 계정으로 취급
+   */
+  myPlayerKeyOverride?: string;
   /** 샘플 데이터 여부 */
   isSample?: boolean;
 }

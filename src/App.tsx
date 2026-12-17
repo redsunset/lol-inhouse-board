@@ -36,6 +36,7 @@ import { aggregateInhouseStats } from './lib/analytics';
 import { aggregatePersonalStats } from './lib/personalAnalytics';
 import {
   loadMyAccountKeys,
+  NO_MY_ACCOUNT_OVERRIDE,
   normalizeAccountKey,
   saveMyAccountKeys,
 } from './lib/myAccounts';
@@ -505,6 +506,47 @@ export const App: React.FC = () => {
     showToast('success', `경기를 [${targetLabel}](으)로 이동했습니다.`);
   };
 
+  const handleOverrideMatchAccount = async (id: string, playerKeyOverride?: string) => {
+    const normalizedOverride =
+      playerKeyOverride === NO_MY_ACCOUNT_OVERRIDE
+        ? NO_MY_ACCOUNT_OVERRIDE
+        : playerKeyOverride?.trim()
+          ? playerKeyOverride.trim()
+          : undefined;
+
+    const currentList = isSampleSession ? (sampleMatches ?? []) : realMatches;
+    const existing = currentList.find((m) => m.id === id);
+    if (!existing) return;
+
+    const updated: ParsedMatch = { ...existing };
+    if (normalizedOverride) {
+      updated.myPlayerKeyOverride = normalizedOverride;
+    } else {
+      delete updated.myPlayerKeyOverride;
+    }
+
+    if (isSampleSession) {
+      setSampleMatches((prev) =>
+        prev ? prev.map((m) => (m.id === id ? updated : m)) : null
+      );
+    } else {
+      await saveMatches([updated]);
+      setRealMatches((prev) => prev.map((m) => (m.id === id ? updated : m)));
+    }
+
+    if (!normalizedOverride) {
+      showToast('success', '이 경기의 내 계정을 자동 감지로 되돌렸습니다.');
+    } else if (normalizedOverride === NO_MY_ACCOUNT_OVERRIDE) {
+      showToast('success', '이 경기를 내 전적 집계에서 제외했습니다.');
+    } else {
+      const targetPlayer = existing.players.find((p) => p.playerKey === normalizedOverride);
+      showToast(
+        'success',
+        `이 경기의 내 계정을 [${targetPlayer?.name ?? normalizedOverride}](으)로 지정했습니다.`
+      );
+    }
+  };
+
   const handleClearAll = async () => {
     if (!window.confirm('저장된 모든 경기 기록을 초기화할까요?')) return;
     await clearAllMatches();
@@ -685,6 +727,7 @@ export const App: React.FC = () => {
                 {inhouseTab === 'champions' && <ChampionsTab summary={inhouseSummary} />}
                 {inhouseTab === 'matches' && (
                   <MatchDetailTab
+                    mode="inhouse"
                     matches={inhouseMatches}
                     inhouseGroups={activeGroups}
                     myAccountSet={myAccountSet}
@@ -694,6 +737,7 @@ export const App: React.FC = () => {
                     }
                     onDeleteMatch={handleDeleteMatch}
                     onMoveMatch={handleMoveMatch}
+                    onOverrideMatchAccount={handleOverrideMatchAccount}
                   />
                 )}
               </>
@@ -738,6 +782,7 @@ export const App: React.FC = () => {
 
             {personalTab === 'personal-matches' && (
               <MatchDetailTab
+                mode="personal"
                 matches={personalSourceMatches}
                 inhouseGroups={activeGroups}
                 myAccountSet={myAccountSet}
@@ -747,6 +792,7 @@ export const App: React.FC = () => {
                 }
                 onDeleteMatch={handleDeleteMatch}
                 onMoveMatch={handleMoveMatch}
+                onOverrideMatchAccount={handleOverrideMatchAccount}
               />
             )}
           </div>

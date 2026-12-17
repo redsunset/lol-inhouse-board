@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { PersonalSummary } from '../lib/personalAnalytics';
 import { formatDuration, formatKda, POSITION_LABELS } from '../lib/analytics';
+import { NO_MY_ACCOUNT_OVERRIDE } from '../lib/myAccounts';
 import { ChampionIcon, ItemIconRow } from './LoLAssets';
 
 interface PersonalTabProps {
@@ -38,7 +39,7 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
             <UserCheck className="w-4 h-4" />
             내 계정 ({myAccountKeys.length}개):
           </div>
-          {myAccountKeys.length === 0 ? (
+          {myAccountKeys.length === 0 && summary.totalGames === 0 ? (
             <span className="text-xs text-slate-400">아직 선택되지 않음</span>
           ) : (
             summary.accounts.length > 0 ? (
@@ -94,7 +95,7 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
         </div>
       </div>
 
-      {myAccountKeys.length === 0 ? (
+      {myAccountKeys.length === 0 && summary.totalGames === 0 ? (
         <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-10 text-center space-y-3">
           <div className="w-12 h-12 mx-auto rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
             <UserCheck className="w-6 h-6 text-emerald-400" />
@@ -381,6 +382,9 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
             <div className="space-y-2">
               {summary.entries.map(({ match, me, metrics }) => {
                 const isPersonal = match.category === 'personal';
+                const isDirectOverride =
+                  Boolean(match.myPlayerKeyOverride) &&
+                  match.myPlayerKeyOverride !== NO_MY_ACCOUNT_OVERRIDE;
                 return (
                   <div
                     key={`${match.id}-${me.playerKey}`}
@@ -421,7 +425,7 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
                           </span>
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300 whitespace-nowrap">
                             <span className="text-[9px] px-1 rounded bg-emerald-500 text-slate-950 font-extrabold">
-                              ME
+                              {isDirectOverride ? 'ME · 지정' : 'ME'}
                             </span>
                             {me.name}
                           </span>

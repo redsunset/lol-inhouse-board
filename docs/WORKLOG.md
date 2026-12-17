@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-12-17 — 경기별 내 계정 직접 지정 & 개인 전적 승패 표기 개선
+
+### 핵심 결론 & 설계 결정
+1. **경기별 내 계정 오버라이드 (`myPlayerKeyOverride`)**
+   - `ParsedMatch.myPlayerKeyOverride` 필드를 추가해, 특정 경기에서 전역 내 계정(예: A 계정) 대신 실제로 플레이한 다른 계정(예: B 계정)을 직접 지정하거나 개인 전적 집계에서 제외(`__NONE__`)할 수 있도록 구현.
+   - `resolveMyPlayersInMatch` / `isMyPlayerInMatch` 헬퍼를 개인 전적 집계(`personalAnalytics.ts`)와 경기 상세(`MatchDetailTab.tsx`)에 공통 적용.
+   - 경기 상세 상단의 `내 계정:` 드롭다운과 스코어보드 각 행의 `나로 지정` 버튼으로 1클릭 지정 지원, `IndexedDB` 및 JSON 백업/불러오기에 자동 보존.
+2. **개인 전적 경기 상세 승패 표기 개선**
+   - 개인 전적 모드(`mode="personal"`)의 경기 상세 목록·헤더·스코어보드에서 `블루팀 승`/`레드팀 승` 대신 내 계정 기준 **`승리` / `패배`**(미지정·제외됨·계정 중복 포함)와 `내 팀` 배지를 표시하도록 개선. (내전 모드는 기존 팀 승리 표기 유지)
+
+### 주요 변경 파일
+- 수정: `src/types/rofl.ts`, `src/lib/myAccounts.ts`, `src/lib/personalAnalytics.ts`, `src/components/MatchDetailTab.tsx`, `src/components/PersonalTab.tsx`, `src/App.tsx`
+
+---
+
 ## 2026-12-17 — 멀티 내전 세션(친구 그룹 분리) 추가
 
 ### 핵심 결론 & 설계 결정
