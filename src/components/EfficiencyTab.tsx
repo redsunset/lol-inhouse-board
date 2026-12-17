@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Flame, Skull, Eye, Coins } from 'lucide-react';
 import type { InhouseSummary } from '../lib/analytics';
 import { POSITION_LABELS } from '../lib/analytics';
@@ -8,21 +8,46 @@ interface EfficiencyTabProps {
 }
 
 export const EfficiencyTab: React.FC<EfficiencyTabProps> = ({ summary }) => {
-  const maxDmgPer1k = Math.max(1, ...summary.players.map((p) => p.avgDmgPer1kGold));
-  const maxDeadRatio = Math.max(1, ...summary.players.map((p) => p.avgDeadTimeRatio));
+  const [minGames, setMinGames] = useState<number>(1);
 
-  const byDmgPer1k = [...summary.players].sort((a, b) => b.avgDmgPer1kGold - a.avgDmgPer1kGold);
-  const byDeadRatio = [...summary.players].sort((a, b) => b.avgDeadTimeRatio - a.avgDeadTimeRatio);
-  const byControlWards = [...summary.players].sort(
+  const eligiblePlayers = useMemo(
+    () => summary.players.filter((p) => p.games >= minGames),
+    [summary.players, minGames]
+  );
+
+  const maxDmgPer1k = Math.max(1, ...eligiblePlayers.map((p) => p.avgDmgPer1kGold));
+  const maxDeadRatio = Math.max(1, ...eligiblePlayers.map((p) => p.avgDeadTimeRatio));
+
+  const byDmgPer1k = [...eligiblePlayers].sort((a, b) => b.avgDmgPer1kGold - a.avgDmgPer1kGold);
+  const byDeadRatio = [...eligiblePlayers].sort((a, b) => b.avgDeadTimeRatio - a.avgDeadTimeRatio);
+  const byControlWards = [...eligiblePlayers].sort(
     (a, b) => b.avgControlWards - a.avgControlWards
   );
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl bg-slate-900/70 border border-amber-500/25 p-4 text-xs text-slate-300 leading-relaxed">
-        <strong className="text-amber-300">1,000골드당 딜량이란?</strong> 단순 총 딜량이 아니라{' '}
-        <span className="text-white font-semibold">획득한 1,000골드당 챔피언에게 넣은 딜량</span>을
-        비교합니다. 같은 골드를 먹었을 때 누가 더 많은 화력을 뿜어내는지 한눈에 확인할 수 있습니다.
+      <div className="rounded-xl bg-slate-900/70 border border-amber-500/25 p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300 leading-relaxed">
+        <div className="min-w-0 flex-1">
+          <strong className="text-amber-300">1,000골드당 딜량이란?</strong> 단순 총 딜량이 아니라{' '}
+          <span className="text-white font-semibold">획득한 1,000골드당 챔피언에게 넣은 딜량</span>을
+          비교합니다. 같은 골드를 먹었을 때 누가 더 많은 화력을 뿜어내는지 한눈에 확인할 수 있습니다.
+        </div>
+        <div className="inline-flex items-center gap-1 rounded-lg bg-slate-950 border border-slate-800 p-0.5 shrink-0">
+          {[1, 2, 3, 5].map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => setMinGames(n)}
+              className={`px-2 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+                minGames === n
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              {n === 1 ? '전체' : `${n}판+`}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -168,7 +193,7 @@ export const EfficiencyTab: React.FC<EfficiencyTabProps> = ({ summary }) => {
             <h2 className="text-base font-bold text-white">평균 골드 수급 vs 평균 딜량</h2>
           </div>
           <div className="space-y-2.5">
-            {[...summary.players]
+            {[...eligiblePlayers]
               .sort((a, b) => b.avgGold - a.avgGold)
               .slice(0, 8)
               .map((p) => (

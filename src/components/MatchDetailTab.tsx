@@ -46,6 +46,15 @@ interface MatchDetailTabProps {
   onOverrideMatchAccount: (id: string, playerKeyOverride?: string) => void;
 }
 
+const POSITION_SORT_RANK: Record<PlayerMatchStats['position'], number> = {
+  TOP: 0,
+  JUNGLE: 1,
+  MIDDLE: 2,
+  BOTTOM: 3,
+  UTILITY: 4,
+  UNKNOWN: 5,
+};
+
 function getPersonalResultBadge(
   match: ParsedMatch,
   myPlayers: PlayerMatchStats[]
@@ -147,14 +156,27 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
   const selectedMyPlayers = resolveMyPlayersInMatch(selectedMatch, myAccountSet);
   const selectedPersonalBadge =
     mode === 'personal' ? getPersonalResultBadge(selectedMatch, selectedMyPlayers) : null;
-  const bluePlayers = selectedMatch.players.filter((p) => p.team === 100);
-  const redPlayers = selectedMatch.players.filter((p) => p.team === 200);
+  const bluePlayers = selectedMatch.players
+    .filter((p) => p.team === 100)
+    .sort((a, b) => POSITION_SORT_RANK[a.position] - POSITION_SORT_RANK[b.position]);
+  const redPlayers = selectedMatch.players
+    .filter((p) => p.team === 200)
+    .sort((a, b) => POSITION_SORT_RANK[a.position] - POSITION_SORT_RANK[b.position]);
   const hasManualAccountOverride = Boolean(selectedMatch.myPlayerKeyOverride);
+
+  const teamComparison = {
+    blueKills: bluePlayers.reduce((s, p) => s + p.kills, 0),
+    redKills: redPlayers.reduce((s, p) => s + p.kills, 0),
+    blueGold: bluePlayers.reduce((s, p) => s + p.goldEarned, 0),
+    redGold: redPlayers.reduce((s, p) => s + p.goldEarned, 0),
+    blueDmg: bluePlayers.reduce((s, p) => s + p.damageToChampions, 0),
+    redDmg: redPlayers.reduce((s, p) => s + p.damageToChampions, 0),
+  };
 
   const renderTeamTable = (team: TeamId) => {
     const isBlue = team === 100;
     const isWin = selectedMatch.winningTeam === team;
-    const teamPlayers = selectedMatch.players.filter((p) => p.team === team);
+    const teamPlayers = isBlue ? bluePlayers : redPlayers;
     const isMyTeam =
       mode === 'personal' &&
       teamPlayers.some((p) => isMyPlayerInMatch(selectedMatch, p.playerKey, myAccountSet));
@@ -771,6 +793,50 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Team Total Comparison Bar (Kills / Gold / Damage) */}
+        <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            {
+              label: '총 킬',
+              blue: teamComparison.blueKills,
+              red: teamComparison.redKills,
+              format: (v: number) => `${v}`,
+            },
+            {
+              label: '총 골드',
+              blue: teamComparison.blueGold,
+              red: teamComparison.redGold,
+              format: (v: number) => `${(v / 1000).toFixed(1)}k`,
+            },
+            {
+              label: '총 챔피언 딜량',
+              blue: teamComparison.blueDmg,
+              red: teamComparison.redDmg,
+              format: (v: number) => `${(v / 1000).toFixed(1)}k`,
+            },
+          ].map((stat) => {
+            const sum = Math.max(1, stat.blue + stat.red);
+            const bluePct = (stat.blue / sum) * 100;
+            return (
+              <div key={stat.label} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="font-bold text-sky-300">{stat.format(stat.blue)}</span>
+                  <span className="text-[11px] font-sans font-semibold text-slate-400">
+                    {stat.label}
+                  </span>
+                  <span className="font-bold text-rose-300">{stat.format(stat.red)}</span>
+                </div>
+                <div className="h-2 rounded-full bg-rose-500/45 overflow-hidden flex">
+                  <div
+                    className="h-full bg-sky-400 transition-all"
+                    style={{ width: `${bluePct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         {/* Team Scoreboards */}
