@@ -1,10 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   Trophy,
   ShieldAlert,
   Flame,
-  Copy,
-  Check,
   Trash2,
   Swords,
   Star,
@@ -15,7 +13,6 @@ import type {
   InhouseGroup,
   MatchCategory,
   ParsedMatch,
-  PlayerEfficiencyMetrics,
   PlayerMatchStats,
   TeamId,
 } from '../types/rofl';
@@ -67,36 +64,6 @@ function getPersonalResultBadge(
   return { label: '미지정', className: 'bg-slate-800 text-slate-400' };
 }
 
-function buildAiReviewPrompt(
-  match: ParsedMatch,
-  metrics: PlayerEfficiencyMetrics[],
-  mode: MatchCategory,
-  myAccountSet: Set<string>
-): string {
-  const metricMap = new Map(metrics.map((m) => [`${m.team}:${m.playerKey}`, m]));
-  const formatTeam = (team: TeamId, label: string) => {
-    const list = match.players.filter((p) => p.team === team);
-    const lines = list.map((p) => {
-      const m = metricMap.get(`${team}:${p.playerKey}`);
-      const badges = m?.badges.map((b) => b.label).join(', ') || '없음';
-      const meTag = isMyPlayerInMatch(match, p.playerKey, myAccountSet) ? ' [ME]' : '';
-      return `- [${POSITION_LABELS[p.position]}] ${p.name}${meTag} (${p.champion}): ${p.kills}/${p.deaths}/${p.assists}, CS ${p.cs}, 골드 ${p.goldEarned}, 딜량 ${p.damageToChampions} (1k골드당 ${Math.round(m?.dmgPer1kGold ?? 0)}딜), 시야 ${p.visionScore}(핑와 ${p.controlWardsBought}), 사망시간비율 ${(m?.deadTimeRatio ?? 0).toFixed(1)}% | 태그: ${m?.roleTag ?? '-'} | 뱃지: ${badges}`;
-    });
-    return `### ${label} (${match.winningTeam === team ? '승리' : '패배'})\n${lines.join('\n')}`;
-  };
-
-  const matchTypeLabel = mode === 'personal' ? '개인 전적 경기' : '5:5 내전 경기';
-
-  return [
-    `다음 리그 오브 레전드 ${matchTypeLabel}(.rofl 메타데이터)를 분석해서, 승패 요인·핵심 캐리·아쉬웠던 플레이어(범인)와 다음 판 개선 포인트를 재미있고 날카롭게 요약해줘.`,
-    `- 경기 ID: ${match.id} | 시간: ${formatDuration(match.gameDurationSec)} | 패치: ${match.gameVersion}`,
-    '',
-    formatTeam(100, '블루팀'),
-    '',
-    formatTeam(200, '레드팀'),
-  ].join('\n');
-}
-
 export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
   mode,
   matches,
@@ -108,8 +75,6 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
   onMoveMatch,
   onOverrideMatchAccount,
 }) => {
-  const [copied, setCopied] = useState(false);
-
   const selectedMatch = useMemo(() => {
     return matches.find((m) => m.id === selectedMatchId) ?? matches[0] ?? null;
   }, [matches, selectedMatchId]);
@@ -139,18 +104,6 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
   const effKing = [...metrics]
     .filter((m) => m.position !== 'UTILITY')
     .sort((a, b) => b.dmgPer1kGold - a.dmgPer1kGold)[0];
-
-  const handleCopyPrompt = async () => {
-    try {
-      await navigator.clipboard.writeText(
-        buildAiReviewPrompt(selectedMatch, metrics, mode, myAccountSet)
-      );
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
 
   const selectedMyPlayers = resolveMyPlayersInMatch(selectedMatch, myAccountSet);
   const selectedPersonalBadge =
@@ -573,14 +526,6 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                 </option>
               </select>
             </label>
-            <button
-              type="button"
-              onClick={handleCopyPrompt}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition cursor-pointer"
-            >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-              {copied ? '복사 완료!' : 'AI 복기용 요약 복사'}
-            </button>
           </div>
         </div>
 
