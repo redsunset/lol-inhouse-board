@@ -31,6 +31,13 @@ import {
   normalizeAccountKey,
   saveMyAccountKeys,
 } from './lib/myAccounts';
+import {
+  parseHashToRoute,
+  pushRouteHash,
+  type InhouseTabId,
+  type PersonalTabId,
+  type RouteState,
+} from './lib/router';
 import { DropZoneHeader } from './components/DropZoneHeader';
 import {
   MyAccountsModal,
@@ -43,9 +50,6 @@ import { ChampionsTab } from './components/ChampionsTab';
 import { MatchDetailTab } from './components/MatchDetailTab';
 import { PersonalTab } from './components/PersonalTab';
 
-type InhouseTabId = 'overview' | 'efficiency' | 'synergy' | 'champions' | 'matches';
-type PersonalTabId = 'personal-overview' | 'personal-matches';
-
 interface ToastState {
   type: 'success' | 'error';
   message: string;
@@ -54,12 +58,48 @@ interface ToastState {
 export const App: React.FC = () => {
   const [realMatches, setRealMatches] = useState<ParsedMatch[]>([]);
   const [sampleMatches, setSampleMatches] = useState<ParsedMatch[] | null>(null);
-  const [mode, setMode] = useState<MatchCategory>('inhouse');
-  const [inhouseTab, setInhouseTab] = useState<InhouseTabId>('overview');
-  const [personalTab, setPersonalTab] = useState<PersonalTabId>('personal-overview');
+  const initialRoute = useMemo(() => parseHashToRoute(window.location.hash), []);
+  const [mode, setMode] = useState<MatchCategory>(initialRoute.mode);
+  const [inhouseTab, setInhouseTab] = useState<InhouseTabId>(initialRoute.inhouseTab);
+  const [personalTab, setPersonalTab] = useState<PersonalTabId>(initialRoute.personalTab);
   const [includeInhouseInPersonal, setIncludeInhouseInPersonal] = useState<boolean>(true);
-  const [selectedMatchId, setSelectedMatchId] = useState<string | undefined>();
-  const [selectedSynergyPlayer, setSelectedSynergyPlayer] = useState<string | undefined>();
+  const [selectedMatchId, setSelectedMatchId] = useState<string | undefined>(initialRoute.matchId);
+  const [selectedSynergyPlayer, setSelectedSynergyPlayer] = useState<string | undefined>(
+    initialRoute.playerKey
+  );
+
+  const navigateTo = (partial: Partial<RouteState>, replace = false) => {
+    const next: RouteState = {
+      mode: partial.mode ?? mode,
+      inhouseTab: partial.inhouseTab ?? inhouseTab,
+      personalTab: partial.personalTab ?? personalTab,
+      matchId: 'matchId' in partial ? partial.matchId : selectedMatchId,
+      playerKey: 'playerKey' in partial ? partial.playerKey : selectedSynergyPlayer,
+    };
+    setMode(next.mode);
+    setInhouseTab(next.inhouseTab);
+    setPersonalTab(next.personalTab);
+    setSelectedMatchId(next.matchId);
+    setSelectedSynergyPlayer(next.playerKey);
+    pushRouteHash(next, replace);
+  };
+
+  // 초기 해시 세팅 및 브라우저 뒤로가기/앞으로가기(popstate) 동기화
+  useEffect(() => {
+    if (!window.location.hash) {
+      pushRouteHash(initialRoute, true);
+    }
+    const handlePopState = () => {
+      const parsed = parseHashToRoute(window.location.hash);
+      setMode(parsed.mode);
+      setInhouseTab(parsed.inhouseTab);
+      setPersonalTab(parsed.personalTab);
+      setSelectedMatchId(parsed.matchId);
+      setSelectedSynergyPlayer(parsed.playerKey);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [initialRoute]);
 
   const [myAccountKeys, setMyAccountKeys] = useState<string[]>(() => loadMyAccountKeys());
   const [sampleAccountKeys, setSampleAccountKeys] = useState<string[]>(() =>
@@ -311,7 +351,7 @@ export const App: React.FC = () => {
     <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col">
       <DropZoneHeader
         mode={mode}
-        onChangeMode={(nextMode) => setMode(nextMode)}
+        onChangeMode={(nextMode) => navigateTo({ mode: nextMode })}
         inhouseCount={inhouseMatches.length}
         personalCount={personalOnlyMatches.length}
         matchCount={matches.length}
@@ -414,7 +454,7 @@ export const App: React.FC = () => {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setInhouseTab(tab.id)}
+                    onClick={() => navigateTo({ mode: 'inhouse', inhouseTab: tab.id })}
                     className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                       active
                         ? 'bg-amber-500/15 text-amber-300 border border-amber-500/40'
@@ -439,8 +479,7 @@ export const App: React.FC = () => {
                     summary={inhouseSummary}
                     myAccountSet={myAccountSet}
                     onSelectPlayer={(playerKey) => {
-                      setSelectedSynergyPlayer(playerKey);
-                      setInhouseTab('synergy');
+                      navigateTo({ mode: 'inhouse', inhouseTab: 'synergy', playerKey });
                     }}
                   />
                 )}
@@ -457,7 +496,10 @@ export const App: React.FC = () => {
                   <MatchDetailTab
                     matches={inhouseMatches}
                     myAccountSet={myAccountSet}
-                    initialMatchId={selectedMatchId}
+                    selectedMatchId={selectedMatchId}
+                    onSelectMatchId={(matchId) =>
+                      navigateTo({ mode: 'inhouse', inhouseTab: 'matches', matchId })
+                    }
                     onDeleteMatch={handleDeleteMatch}
                     onChangeMatchCategory={handleChangeMatchCategory}
                   />
@@ -475,7 +517,7 @@ export const App: React.FC = () => {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setPersonalTab(tab.id)}
+                    onClick={() => navigateTo({ mode: 'personal', personalTab: tab.id })}
                     className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                       active
                         ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'
@@ -497,8 +539,7 @@ export const App: React.FC = () => {
                 onToggleIncludeInhouse={setIncludeInhouseInPersonal}
                 onOpenAccountModal={() => setIsAccountModalOpen(true)}
                 onSelectMatch={(matchId) => {
-                  setSelectedMatchId(matchId);
-                  setPersonalTab('personal-matches');
+                  navigateTo({ mode: 'personal', personalTab: 'personal-matches', matchId });
                 }}
               />
             )}
@@ -507,7 +548,10 @@ export const App: React.FC = () => {
               <MatchDetailTab
                 matches={personalSourceMatches}
                 myAccountSet={myAccountSet}
-                initialMatchId={selectedMatchId}
+                selectedMatchId={selectedMatchId}
+                onSelectMatchId={(matchId) =>
+                  navigateTo({ mode: 'personal', personalTab: 'personal-matches', matchId })
+                }
                 onDeleteMatch={handleDeleteMatch}
                 onChangeMatchCategory={handleChangeMatchCategory}
               />

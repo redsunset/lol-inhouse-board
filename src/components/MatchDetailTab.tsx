@@ -29,7 +29,8 @@ import { ChampionIcon, ItemIconRow } from './LoLAssets';
 interface MatchDetailTabProps {
   matches: ParsedMatch[];
   myAccountSet: Set<string>;
-  initialMatchId?: string;
+  selectedMatchId?: string;
+  onSelectMatchId: (id: string) => void;
   onDeleteMatch: (id: string) => void;
   onChangeMatchCategory: (id: string, nextCategory: MatchCategory) => void;
 }
@@ -62,22 +63,16 @@ function buildAiReviewPrompt(
 export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
   matches,
   myAccountSet,
-  initialMatchId,
+  selectedMatchId,
+  onSelectMatchId,
   onDeleteMatch,
   onChangeMatchCategory,
 }) => {
-  const [selectedId, setSelectedId] = useState<string>(initialMatchId || matches[0]?.id || '');
   const [copied, setCopied] = useState(false);
 
-  React.useEffect(() => {
-    if (initialMatchId && matches.some((m) => m.id === initialMatchId)) {
-      setSelectedId(initialMatchId);
-    }
-  }, [initialMatchId, matches]);
-
   const selectedMatch = useMemo(() => {
-    return matches.find((m) => m.id === selectedId) ?? matches[0] ?? null;
-  }, [matches, selectedId]);
+    return matches.find((m) => m.id === selectedMatchId) ?? matches[0] ?? null;
+  }, [matches, selectedMatchId]);
 
   const metrics = useMemo(
     () => (selectedMatch ? analyzeMatchEfficiency(selectedMatch) : []),
@@ -334,7 +329,7 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
             return (
               <div
                 key={m.id}
-                onClick={() => setSelectedId(m.id)}
+                onClick={() => onSelectMatchId(m.id)}
                 className={`rounded-xl border p-3 cursor-pointer transition ${
                   isSelected
                     ? 'bg-slate-800/90 border-amber-500/60 shadow-md shadow-amber-500/10'

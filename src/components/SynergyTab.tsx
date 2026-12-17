@@ -18,6 +18,12 @@ export const SynergyTab: React.FC<SynergyTabProps> = ({
     initialPlayerKey || summary.players[0]?.playerKey || ''
   );
 
+  React.useEffect(() => {
+    if (initialPlayerKey) {
+      setSelectedKey(initialPlayerKey);
+    }
+  }, [initialPlayerKey]);
+
   // 선택된 멤버의 개인별 파트너/천적 분석
   const personalRelations = useMemo(() => {
     if (!selectedKey) return { allies: [], enemies: [] };
