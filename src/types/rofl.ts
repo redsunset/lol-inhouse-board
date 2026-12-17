@@ -2,6 +2,8 @@ export type TeamId = 100 | 200;
 
 export type Position = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'UTILITY' | 'UNKNOWN';
 
+export type MatchCategory = 'inhouse' | 'personal';
+
 export interface PlayerMatchStats {
   /** 표시용 이름 (Riot ID 게임명 또는 구 소환사명) */
   name: string;
@@ -71,6 +73,8 @@ export interface ParsedMatch {
   winningTeam: TeamId;
   /** 10명 플레이어 통계 */
   players: PlayerMatchStats[];
+  /** 경기 분류 (내전 vs 개인 전적, 미지정 시 inhouse) */
+  category?: MatchCategory;
   /** 샘플 데이터 여부 */
   isSample?: boolean;
 }

@@ -435,9 +435,11 @@ function createPlayerStats(
   };
 }
 
+export const SAMPLE_DEFAULT_MY_ACCOUNTS = ['민수탑신병자', '민수부계정'];
+
 export function generateSampleInhouseMatches(): ParsedMatch[] {
   const now = Date.now();
-  return BLUEPRINTS.map((bp) => {
+  const inhouseMatches: ParsedMatch[] = BLUEPRINTS.map((bp) => {
     const rand = seededRandom(bp.seed);
     const bluePlayers = bp.blueIndices.map((idx, posIdx) =>
       createPlayerStats(
@@ -472,7 +474,61 @@ export function generateSampleInhouseMatches(): ParsedMatch[] {
       playedAt: now - bp.daysAgo * 24 * 60 * 60 * 1000,
       winningTeam: bp.winningTeam,
       players,
+      category: 'inhouse',
       isSample: true,
     };
   });
+
+  // 개인 전적(솔랭/부계정 포함) 샘플 4판
+  const altAccount: RosterMember = {
+    name: '민수부계정',
+    tagLine: 'KR2',
+    mainPos: 'MIDDLE',
+    skill: 1.12,
+    champs: {
+      TOP: ['Aatrox', 'Gnar', 'Jax'],
+      JUNGLE: ['LeeSin', 'Viego'],
+      MIDDLE: ['Yone', 'Sylas', 'Ahri'],
+      BOTTOM: ['Ezreal'],
+      UTILITY: ['Thresh'],
+      UNKNOWN: ['Yone'],
+    },
+  };
+
+  const personalConfigs = [
+    { id: 'SAMPLE-SOLO-01', daysAgo: 6, dur: 1840, useAlt: false, win: true, seed: 901 },
+    { id: 'SAMPLE-SOLO-02', daysAgo: 4, dur: 2110, useAlt: true, win: true, seed: 902 },
+    { id: 'SAMPLE-SOLO-03', daysAgo: 3, dur: 1720, useAlt: true, win: false, seed: 903 },
+    { id: 'SAMPLE-SOLO-04', daysAgo: 1, dur: 2030, useAlt: false, win: true, seed: 904 },
+  ];
+
+  const personalMatches: ParsedMatch[] = personalConfigs.map((cfg) => {
+    const rand = seededRandom(cfg.seed);
+    const meMember = cfg.useAlt ? altAccount : ROSTER[0];
+    const myPosIdx = cfg.useAlt ? 2 : 0; // 부계는 미드, 본계는 탑
+    const blueRoster = [ROSTER[0], ROSTER[1], ROSTER[2], ROSTER[3], ROSTER[4]];
+    blueRoster[myPosIdx] = meMember;
+    const redRoster = [ROSTER[5], ROSTER[6], ROSTER[7], ROSTER[8], ROSTER[9]];
+
+    const bluePlayers = blueRoster.map((m, idx) =>
+      createPlayerStats(m, POSITIONS[idx], 100, cfg.win, cfg.dur, rand)
+    );
+    const redPlayers = redRoster.map((m, idx) =>
+      createPlayerStats(m, POSITIONS[idx], 200, !cfg.win, cfg.dur, rand)
+    );
+
+    return {
+      id: cfg.id,
+      fileName: `${cfg.id}.rofl`,
+      gameDurationSec: cfg.dur,
+      gameVersion: '15.2.651.2026',
+      playedAt: now - cfg.daysAgo * 24 * 60 * 60 * 1000,
+      winningTeam: cfg.win ? 100 : 200,
+      players: [...bluePlayers, ...redPlayers],
+      category: 'personal',
+      isSample: true,
+    };
+  });
+
+  return [...inhouseMatches, ...personalMatches];
 }

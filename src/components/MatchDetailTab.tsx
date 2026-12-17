@@ -8,8 +8,15 @@ import {
   Trash2,
   Swords,
   Star,
+  ArrowLeftRight,
 } from 'lucide-react';
-import type { ParsedMatch, PlayerEfficiencyMetrics, PlayerMatchStats, TeamId } from '../types/rofl';
+import type {
+  MatchCategory,
+  ParsedMatch,
+  PlayerEfficiencyMetrics,
+  PlayerMatchStats,
+  TeamId,
+} from '../types/rofl';
 import {
   analyzeMatchEfficiency,
   buildLaneMatchups,
@@ -21,7 +28,10 @@ import { ChampionIcon, ItemIconRow } from './LoLAssets';
 
 interface MatchDetailTabProps {
   matches: ParsedMatch[];
+  myAccountSet: Set<string>;
+  initialMatchId?: string;
   onDeleteMatch: (id: string) => void;
+  onChangeMatchCategory: (id: string, nextCategory: MatchCategory) => void;
 }
 
 function buildAiReviewPrompt(
@@ -51,10 +61,19 @@ function buildAiReviewPrompt(
 
 export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
   matches,
+  myAccountSet,
+  initialMatchId,
   onDeleteMatch,
+  onChangeMatchCategory,
 }) => {
-  const [selectedId, setSelectedId] = useState<string>(matches[0]?.id ?? '');
+  const [selectedId, setSelectedId] = useState<string>(initialMatchId || matches[0]?.id || '');
   const [copied, setCopied] = useState(false);
+
+  React.useEffect(() => {
+    if (initialMatchId && matches.some((m) => m.id === initialMatchId)) {
+      setSelectedId(initialMatchId);
+    }
+  }, [initialMatchId, matches]);
 
   const selectedMatch = useMemo(() => {
     return matches.find((m) => m.id === selectedId) ?? matches[0] ?? null;
@@ -157,8 +176,16 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                 const m = metricMap.get(`${team}:${p.playerKey}`);
                 const dmgPct = (p.damageToChampions / maxDmg) * 100;
                 const eff = m?.efficiencyRatio ?? 1;
+                const isMe = myAccountSet.has(p.playerKey);
                 return (
-                  <tr key={p.playerKey} className="hover:bg-slate-800/30 transition whitespace-nowrap">
+                  <tr
+                    key={p.playerKey}
+                    className={`transition whitespace-nowrap ${
+                      isMe
+                        ? 'bg-emerald-500/12 hover:bg-emerald-500/18'
+                        : 'hover:bg-slate-800/30'
+                    }`}
+                  >
                     <td className="py-2.5 px-3">
                       <div className="flex items-center gap-2.5">
                         <ChampionIcon champion={p.champion} size="md" />
@@ -167,6 +194,11 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">
                               {POSITION_LABELS[p.position]}
                             </span>
+                            {isMe && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-extrabold">
+                                ME
+                              </span>
+                            )}
                             <span className="font-bold text-white">{p.name}</span>
                             {m?.roleTag === 'MVP' && (
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-extrabold">
@@ -336,8 +368,15 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                     </button>
                   </div>
                 </div>
-                <div className="mt-2 text-xs font-semibold text-slate-200 truncate">
-                  {m.fileName}
+                <div className="mt-2 flex items-center gap-1.5 min-w-0">
+                  {m.players.some((p) => myAccountSet.has(p.playerKey)) && (
+                    <span className="text-[9px] px-1 py-0.5 rounded bg-emerald-500 text-slate-950 font-extrabold shrink-0">
+                      ME
+                    </span>
+                  )}
+                  <span className="text-xs font-semibold text-slate-200 truncate">
+                    {m.fileName}
+                  </span>
                 </div>
                 <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
                   <span>{dateStr}</span>
@@ -367,14 +406,30 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
               {selectedMatch.gameVersion} · ID: {selectedMatch.id}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleCopyPrompt}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition cursor-pointer"
-          >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-            {copied ? '복사 완료!' : 'AI 복기용 요약 복사'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                onChangeMatchCategory(
+                  selectedMatch.id,
+                  selectedMatch.category === 'personal' ? 'inhouse' : 'personal'
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+              title="이 경기를 내전 칸과 개인 전적 칸 사이로 이동"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400" />
+              {selectedMatch.category === 'personal' ? '내전 칸으로 이동' : '개인 칸으로 이동'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyPrompt}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition cursor-pointer"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? '복사 완료!' : 'AI 복기용 요약 복사'}
+            </button>
+          </div>
         </div>
 
         {/* 4 Highlight Awards (MVP / ACE / 범인 / 가성비 1위) */}

@@ -16,6 +16,7 @@ import { ChampionIcon } from './LoLAssets';
 
 interface OverviewTabProps {
   summary: InhouseSummary;
+  myAccountSet: Set<string>;
   onSelectPlayer?: (playerKey: string) => void;
 }
 
@@ -29,7 +30,11 @@ type SortField =
   | 'avgDeadTimeRatio'
   | 'mvpCount';
 
-export const OverviewTab: React.FC<OverviewTabProps> = ({ summary, onSelectPlayer }) => {
+export const OverviewTab: React.FC<OverviewTabProps> = ({
+  summary,
+  myAccountSet,
+  onSelectPlayer,
+}) => {
   const [sortBy, setSortBy] = useState<SortField>('elo');
   const [sortDesc, setSortDesc] = useState(true);
   const [query, setQuery] = useState('');
@@ -277,11 +282,16 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ summary, onSelectPlaye
                     : p.avgEfficiencyRatio <= 0.85
                       ? 'text-rose-400'
                       : 'text-slate-300';
+                const isMe = myAccountSet.has(p.playerKey);
                 return (
                   <tr
                     key={p.playerKey}
                     onClick={() => onSelectPlayer?.(p.playerKey)}
-                    className="hover:bg-slate-800/40 transition cursor-pointer"
+                    className={`transition cursor-pointer ${
+                      isMe
+                        ? 'bg-emerald-500/10 hover:bg-emerald-500/15'
+                        : 'hover:bg-slate-800/40'
+                    }`}
                   >
                     <td className="py-3 px-4 text-center font-mono font-bold">
                       {idx === 0 ? (
@@ -296,6 +306,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ summary, onSelectPlaye
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-2">
+                        {isMe && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-extrabold shrink-0">
+                            ME
+                          </span>
+                        )}
                         <span className="font-semibold text-white">{p.name}</span>
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
                           {POSITION_LABELS[mainPos]}

@@ -7,12 +7,22 @@ import {
   Trash2,
   Trophy,
   FileArchive,
+  UserCheck,
+  Users,
+  User,
 } from 'lucide-react';
+import type { MatchCategory } from '../types/rofl';
 
 interface DropZoneHeaderProps {
+  mode: MatchCategory;
+  onChangeMode: (mode: MatchCategory) => void;
+  inhouseCount: number;
+  personalCount: number;
   matchCount: number;
+  myAccountCount: number;
   hasSample: boolean;
   isParsing: boolean;
+  onOpenMyAccounts: () => void;
   onFilesSelected: (files: FileList | File[]) => void;
   onLoadSample: () => void;
   onExportJson: () => void;
@@ -21,9 +31,15 @@ interface DropZoneHeaderProps {
 }
 
 export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
+  mode,
+  onChangeMode,
+  inhouseCount,
+  personalCount,
   matchCount,
+  myAccountCount,
   hasSample,
   isParsing,
+  onOpenMyAccounts,
   onFilesSelected,
   onLoadSample,
   onExportJson,
@@ -117,12 +133,26 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
 
             <button
               type="button"
+              onClick={onOpenMyAccounts}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                myAccountCount > 0
+                  ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/35'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+              title="내 계정(본계·부계) 여러 개를 체크해 내 전적으로 통합"
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              내 계정 {myAccountCount > 0 ? `(${myAccountCount})` : '설정'}
+            </button>
+
+            <button
+              type="button"
               onClick={onLoadSample}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
-              title="샘플 내전 8판 데이터 불러오기"
+              title="샘플 내전 8판 + 개인 4판 불러오기"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              {hasSample ? '샘플 재로드' : '샘플 내전 8판'}
+              {hasSample ? '샘플 재로드' : '샘플 데이터'}
             </button>
 
             <button
@@ -159,31 +189,77 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
           </div>
         </div>
 
-        {/* Compact Drag & Drop Strip */}
-        <div
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          onClick={() => roflInputRef.current?.click()}
-          className={`mt-3 rounded-xl border border-dashed px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition ${
-            isDragging
-              ? 'border-amber-400 bg-amber-500/10 text-amber-200'
-              : 'border-slate-700/80 bg-slate-900/60 hover:border-slate-600 text-slate-400'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 text-xs">
-            <FileArchive className={`w-4 h-4 ${isDragging ? 'text-amber-400' : 'text-slate-500'}`} />
-            <span>
-              <strong className="text-slate-200">내 PC의 .rofl 리플레이 파일</strong>을 여기에 여러 개 드래그&amp;드롭하세요.
-              <span className="hidden sm:inline text-slate-500">
-                {' '}
-                (보통 내 문서 \ League of Legends \ Replays 폴더 · 서버 업로드 없이 즉시 파싱)
+        {/* Mode Switcher (내전 칸 vs 개인 칸) + Compact Drop Strip */}
+        <div className="mt-3 flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+          <div className="inline-flex rounded-xl bg-slate-950/90 border border-slate-800 p-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => onChangeMode('inhouse')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                mode === 'inhouse'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              내전 분석
+              <span
+                className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
+                  mode === 'inhouse' ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                }`}
+              >
+                {inhouseCount}
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeMode('personal')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                mode === 'personal'
+                  ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <User className="w-3.5 h-3.5" />
+              개인 전적
+              <span
+                className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
+                  mode === 'personal' ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                }`}
+              >
+                {personalCount}
+              </span>
+            </button>
+          </div>
+
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onClick={() => roflInputRef.current?.click()}
+            className={`flex-1 rounded-xl border border-dashed px-4 py-2 flex items-center justify-between gap-3 cursor-pointer transition ${
+              isDragging
+                ? 'border-amber-400 bg-amber-500/10 text-amber-200'
+                : 'border-slate-700/80 bg-slate-900/60 hover:border-slate-600 text-slate-400'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 text-xs min-w-0">
+              <FileArchive className={`w-4 h-4 shrink-0 ${isDragging ? 'text-amber-400' : 'text-slate-500'}`} />
+              <span className="truncate">
+                <strong className="text-slate-200">
+                  [{mode === 'inhouse' ? '내전' : '개인 전적'}]
+                </strong>{' '}
+                칸으로 <strong className="text-slate-200">.rofl 파일</strong> 드래그&amp;드롭
+                <span className="hidden lg:inline text-slate-500">
+                  {' '}
+                  (내 문서 \ League of Legends \ Replays)
+                </span>
+              </span>
+            </div>
+            <span className="text-[11px] font-mono text-slate-500 shrink-0 whitespace-nowrap">
+              전체 {matchCount}판
             </span>
           </div>
-          <span className="text-[11px] font-mono text-slate-500 shrink-0">
-            누적 {matchCount}판
-          </span>
         </div>
       </div>
     </header>
