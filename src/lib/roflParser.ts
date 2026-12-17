@@ -200,27 +200,36 @@ function simpleHash(input: string): string {
   return (hash >>> 0).toString(36);
 }
 
+export function computeMatchFingerprint(
+  match: Pick<ParsedMatch, 'gameDurationSec' | 'gameVersion' | 'players'>
+): string {
+  const fingerprint = [
+    match.gameDurationSec,
+    match.gameVersion,
+    ...match.players
+      .map(
+        (p) =>
+          `${p.playerKey}:${p.champion}:${p.kills}/${p.deaths}/${p.assists}:${p.damageToChampions}`
+      )
+      .sort(),
+  ].join('|');
+
+  return simpleHash(fingerprint);
+}
+
 function buildMatchId(
   fileName: string,
   gameDurationSec: number,
   gameVersion: string,
   players: PlayerMatchStats[]
 ): string {
-  // 예: KR-7123456789.rofl
+  // 예: KR-7123456789.rofl 또는 KR_7123456789.rofl
   const matchFromName = fileName.match(/([A-Z]{2,4}\d?[-_]\d{6,})/i);
   if (matchFromName) {
-    return matchFromName[1].toUpperCase();
+    return matchFromName[1].toUpperCase().replace('_', '-');
   }
 
-  const fingerprint = [
-    gameDurationSec,
-    gameVersion,
-    ...players
-      .map((p) => `${p.playerKey}:${p.champion}:${p.kills}/${p.deaths}/${p.assists}:${p.damageToChampions}`)
-      .sort(),
-  ].join('|');
-
-  return `ROFL-${simpleHash(fingerprint)}`;
+  return `ROFL-${computeMatchFingerprint({ gameDurationSec, gameVersion, players })}`;
 }
 
 function normalizePlayer(raw: RawPlayerStat): PlayerMatchStats {

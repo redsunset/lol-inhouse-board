@@ -11,7 +11,7 @@ import {
   User,
 } from 'lucide-react';
 import type { InhouseGroup, MatchCategory, ParsedMatch } from './types/rofl';
-import { parseRoflFile } from './lib/roflParser';
+import { computeMatchFingerprint, parseRoflFile } from './lib/roflParser';
 import {
   clearAllMatches,
   deleteMatchById,
@@ -52,6 +52,10 @@ import {
   MyAccountsModal,
   type DiscoveredAccount,
 } from './components/MyAccountsModal';
+import {
+  JsonImportModal,
+  type JsonImportTarget,
+} from './components/JsonImportModal';
 import { OverviewTab } from './components/OverviewTab';
 import { EfficiencyTab } from './components/EfficiencyTab';
 import { SynergyTab } from './components/SynergyTab';
@@ -62,6 +66,12 @@ import { PersonalTab } from './components/PersonalTab';
 interface ToastState {
   type: 'success' | 'error';
   message: string;
+}
+
+interface PendingJsonImport {
+  fileName: string;
+  inhouseMatches: ParsedMatch[];
+  personalMatches: ParsedMatch[];
 }
 
 export const App: React.FC = () => {
@@ -135,6 +145,7 @@ export const App: React.FC = () => {
     SAMPLE_DEFAULT_MY_ACCOUNTS.map(normalizeAccountKey)
   );
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+  const [pendingJsonImport, setPendingJsonImport] = useState<PendingJsonImport | null>(null);
 
   const [isParsing, setIsParsing] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -186,6 +197,19 @@ export const App: React.FC = () => {
     }
     return counts;
   }, [activeGroups, allInhouseMatches]);
+
+  const realGroupMatchCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const g of inhouseGroups) {
+      counts[g.id] = 0;
+    }
+    for (const m of realMatches) {
+      if ((m.category ?? 'inhouse') !== 'inhouse') continue;
+      const gid = resolveMatchGroupId(m, inhouseGroups);
+      counts[gid] = (counts[gid] ?? 0) + 1;
+    }
+    return counts;
+  }, [inhouseGroups, realMatches]);
 
   const inhouseMatches = useMemo(
     () => allInhouseMatches.filter((m) => resolveMatchGroupId(m, activeGroups) === activeGroupId),
@@ -353,6 +377,7 @@ export const App: React.FC = () => {
 
     setIsParsing(true);
     const existingIds = new Set(realMatches.map((m) => m.id));
+    const existingFingerprints = new Set(realMatches.map((m) => computeMatchFingerprint(m)));
     const parsedNew: ParsedMatch[] = [];
     let duplicates = 0;
     const errors: string[] = [];
@@ -360,10 +385,12 @@ export const App: React.FC = () => {
     for (const file of files) {
       try {
         const parsed = await parseRoflFile(file);
-        if (existingIds.has(parsed.id)) {
+        const fingerprint = computeMatchFingerprint(parsed);
+        if (existingIds.has(parsed.id) || existingFingerprints.has(fingerprint)) {
           duplicates++;
         } else {
           existingIds.add(parsed.id);
+          existingFingerprints.add(fingerprint);
           parsedNew.push({
             ...parsed,
             category: mode,
@@ -430,35 +457,247 @@ export const App: React.FC = () => {
     try {
       const text = await file.text();
       const bundle = parseImportedBundle(text);
-      const imported = bundle.matches.filter((m) => !m.isSample);
-      if (imported.length === 0) {
+      const rawImported = bundle.matches.filter((m) => !m.isSample);
+      if (rawImported.length === 0) {
         showToast('error', '가져올 경기 데이터가 없습니다.');
         return;
       }
-      if (isSampleSession) {
-        setSampleMatches(null);
+
+      // 파일 내부 중복 제거 (ID + 내용 핑거프린트 기준)
+      const deduped: ParsedMatch[] = [];
+      const seenIds = new Set<string>();
+      const seenFps = new Set<string>();
+      for (const m of rawImported) {
+        const fp = computeMatchFingerprint(m);
+        if (seenIds.has(m.id) || seenFps.has(fp)) continue;
+        seenIds.add(m.id);
+        seenFps.add(fp);
+        deduped.push(m);
       }
-      if (bundle.inhouseGroups && bundle.inhouseGroups.length > 0) {
-        setInhouseGroups((prev) => {
-          const map = new Map(prev.map((g) => [g.id, g]));
-          for (const g of bundle.inhouseGroups!) {
-            if (!map.has(g.id)) map.set(g.id, g);
+
+      const importedInhouse = deduped.filter((m) => (m.category ?? 'inhouse') === 'inhouse');
+      const importedPersonal = deduped.filter((m) => m.category === 'personal');
+
+      // 개인 전적만 포함된 JSON이면 바로 개인 전적에 병합
+      if (importedInhouse.length === 0) {
+        if (isSampleSession) {
+          setSampleMatches(null);
+        }
+        const occupiedIds = new Set(realMatches.map((m) => m.id));
+        const existingPersonalFps = new Set(
+          realMatches
+            .filter((m) => m.category === 'personal')
+            .map((m) => computeMatchFingerprint(m))
+        );
+        const existingPersonalIds = new Set(
+          realMatches.filter((m) => m.category === 'personal').map((m) => m.id)
+        );
+        const toAdd: ParsedMatch[] = [];
+        let skipped = 0;
+
+        for (const m of importedPersonal) {
+          const fp = computeMatchFingerprint(m);
+          if (existingPersonalIds.has(m.id) || existingPersonalFps.has(fp)) {
+            skipped++;
+            continue;
           }
-          const merged = [...map.values()];
-          saveInhouseGroups(merged);
-          return merged;
-        });
+          let nextId = m.id;
+          let suffix = 1;
+          while (occupiedIds.has(nextId)) {
+            nextId = `${m.id}#personal${suffix > 1 ? `-${suffix}` : ''}`;
+            suffix++;
+          }
+          occupiedIds.add(nextId);
+          existingPersonalIds.add(nextId);
+          existingPersonalFps.add(fp);
+          toAdd.push({ ...m, id: nextId, category: 'personal', inhouseGroupId: undefined });
+        }
+
+        if (toAdd.length > 0) {
+          await saveMatches(toAdd);
+          setRealMatches((prev) =>
+            [...toAdd, ...prev].sort((a, b) => b.playedAt - a.playedAt)
+          );
+        }
+        navigateTo({ mode: 'personal', matchId: undefined, playerKey: undefined });
+        const parts = [`[개인 전적] ${toAdd.length}판 불러오기 완료`];
+        if (skipped > 0) parts.push(`중복 ${skipped}판 제외`);
+        showToast('success', parts.join(' · '));
+        return;
       }
-      await saveMatches(imported);
-      setRealMatches((prev) => {
-        const map = new Map(prev.map((m) => [m.id, m]));
-        for (const m of imported) map.set(m.id, m);
-        return [...map.values()].sort((a, b) => b.playedAt - a.playedAt);
+
+      setPendingJsonImport({
+        fileName: file.name,
+        inhouseMatches: importedInhouse,
+        personalMatches: importedPersonal,
       });
-      showToast('success', `JSON에서 ${imported.length}판 기록을 불러왔습니다.`);
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'JSON 불러오기 실패');
     }
+  };
+
+  const handleConfirmJsonImport = async (target: JsonImportTarget) => {
+    if (!pendingJsonImport) return;
+    const { inhouseMatches: importedInhouse, personalMatches: importedPersonal } = pendingJsonImport;
+    setPendingJsonImport(null);
+
+    if (isSampleSession) {
+      setSampleMatches(null);
+    }
+
+    let nextGroups = inhouseGroups;
+    let targetGroupId: string;
+    let targetGroupName: string;
+
+    if (target.type === 'new') {
+      const created = {
+        ...createNextInhouseGroup(inhouseGroups),
+        name: target.newGroupName,
+      };
+      nextGroups = [...inhouseGroups, created];
+      setInhouseGroups(nextGroups);
+      saveInhouseGroups(nextGroups);
+      targetGroupId = created.id;
+      targetGroupName = created.name;
+    } else {
+      targetGroupId = target.groupId;
+      targetGroupName =
+        inhouseGroups.find((g) => g.id === target.groupId)?.name ?? '내전';
+    }
+
+    const isOverwrite = target.type === 'existing' && target.strategy === 'overwrite';
+    const isMerge = target.type === 'existing' && target.strategy === 'merge';
+
+    const idsToDelete: string[] = [];
+    const remainingRealMatches = isOverwrite
+      ? realMatches.filter((m) => {
+          const belongsToTarget =
+            (m.category ?? 'inhouse') === 'inhouse' &&
+            resolveMatchGroupId(m, inhouseGroups) === targetGroupId;
+          if (belongsToTarget) {
+            idsToDelete.push(m.id);
+            return false;
+          }
+          return true;
+        })
+      : realMatches;
+
+    const occupiedIds = new Set(remainingRealMatches.map((m) => m.id));
+    const allocateUniqueId = (baseId: string, scope: string): string => {
+      if (!occupiedIds.has(baseId)) {
+        occupiedIds.add(baseId);
+        return baseId;
+      }
+      let candidate = `${baseId}#${scope}`;
+      let seq = 2;
+      while (occupiedIds.has(candidate)) {
+        candidate = `${baseId}#${scope}-${seq++}`;
+      }
+      occupiedIds.add(candidate);
+      return candidate;
+    };
+
+    const existingTargetIds = new Set<string>();
+    const existingTargetFps = new Set<string>();
+    if (isMerge) {
+      for (const m of remainingRealMatches) {
+        if (
+          (m.category ?? 'inhouse') === 'inhouse' &&
+          resolveMatchGroupId(m, nextGroups) === targetGroupId
+        ) {
+          existingTargetIds.add(m.id);
+          existingTargetFps.add(computeMatchFingerprint(m));
+        }
+      }
+    }
+
+    const toSave: ParsedMatch[] = [];
+    let addedInhouse = 0;
+    let skippedInhouse = 0;
+
+    for (const m of importedInhouse) {
+      const fp = computeMatchFingerprint(m);
+      if (isMerge && (existingTargetIds.has(m.id) || existingTargetFps.has(fp))) {
+        skippedInhouse++;
+        continue;
+      }
+      const nextId = allocateUniqueId(m.id, targetGroupId);
+      existingTargetIds.add(nextId);
+      existingTargetFps.add(fp);
+      toSave.push({
+        ...m,
+        id: nextId,
+        category: 'inhouse',
+        inhouseGroupId: targetGroupId,
+      });
+      addedInhouse++;
+    }
+
+    let addedPersonal = 0;
+    let skippedPersonal = 0;
+    if (importedPersonal.length > 0) {
+      const existingPersonalIds = new Set(
+        remainingRealMatches.filter((m) => m.category === 'personal').map((m) => m.id)
+      );
+      const existingPersonalFps = new Set(
+        remainingRealMatches
+          .filter((m) => m.category === 'personal')
+          .map((m) => computeMatchFingerprint(m))
+      );
+
+      for (const m of importedPersonal) {
+        const fp = computeMatchFingerprint(m);
+        if (existingPersonalIds.has(m.id) || existingPersonalFps.has(fp)) {
+          skippedPersonal++;
+          continue;
+        }
+        const nextId = allocateUniqueId(m.id, 'personal');
+        existingPersonalIds.add(nextId);
+        existingPersonalFps.add(fp);
+        toSave.push({
+          ...m,
+          id: nextId,
+          category: 'personal',
+          inhouseGroupId: undefined,
+        });
+        addedPersonal++;
+      }
+    }
+
+    for (const id of idsToDelete) {
+      await deleteMatchById(id);
+    }
+    if (toSave.length > 0) {
+      await saveMatches(toSave);
+    }
+
+    setRealMatches(
+      [...toSave, ...remainingRealMatches].sort((a, b) => b.playedAt - a.playedAt)
+    );
+
+    navigateTo({
+      mode: 'inhouse',
+      groupId: targetGroupId,
+      matchId: undefined,
+      playerKey: undefined,
+    });
+
+    const parts: string[] = [];
+    if (target.type === 'new') {
+      parts.push(`[${targetGroupName}] 새 세션에 ${addedInhouse}판 불러오기 완료`);
+    } else if (isOverwrite) {
+      parts.push(`[${targetGroupName}] ${addedInhouse}판으로 덮어쓰기 완료`);
+    } else {
+      parts.push(`[${targetGroupName}] ${addedInhouse}판 병합 완료`);
+    }
+    if (addedPersonal > 0) {
+      parts.push(`개인 전적 ${addedPersonal}판 추가`);
+    }
+    const totalSkipped = skippedInhouse + skippedPersonal;
+    if (totalSkipped > 0) {
+      parts.push(`중복 ${totalSkipped}판 제외`);
+    }
+    showToast('success', parts.join(' · '));
   };
 
   const handleDeleteMatch = async (id: string) => {
@@ -603,6 +842,23 @@ export const App: React.FC = () => {
         discoveredAccounts={discoveredAccounts}
         onSave={handleSaveMyAccounts}
         onClose={() => setIsAccountModalOpen(false)}
+      />
+
+      <JsonImportModal
+        isOpen={pendingJsonImport !== null}
+        fileName={pendingJsonImport?.fileName ?? ''}
+        inhouseMatchCount={pendingJsonImport?.inhouseMatches.length ?? 0}
+        personalMatchCount={pendingJsonImport?.personalMatches.length ?? 0}
+        inhouseGroups={inhouseGroups}
+        groupMatchCounts={realGroupMatchCounts}
+        defaultGroupId={
+          inhouseGroups.some((g) => g.id === selectedGroupId)
+            ? selectedGroupId
+            : (inhouseGroups[0]?.id ?? DEFAULT_INHOUSE_GROUP_ID)
+        }
+        defaultNewGroupName={createNextInhouseGroup(inhouseGroups).name}
+        onConfirm={handleConfirmJsonImport}
+        onClose={() => setPendingJsonImport(null)}
       />
 
       {/* Toast Notification */}
