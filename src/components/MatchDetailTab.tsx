@@ -11,12 +11,14 @@ import {
   ArrowLeftRight,
 } from 'lucide-react';
 import type {
+  InhouseGroup,
   MatchCategory,
   ParsedMatch,
   PlayerEfficiencyMetrics,
   PlayerMatchStats,
   TeamId,
 } from '../types/rofl';
+import { resolveMatchGroupId } from '../lib/inhouseGroups';
 import {
   analyzeMatchEfficiency,
   buildLaneMatchups,
@@ -28,11 +30,12 @@ import { ChampionIcon, ItemIconRow } from './LoLAssets';
 
 interface MatchDetailTabProps {
   matches: ParsedMatch[];
+  inhouseGroups: InhouseGroup[];
   myAccountSet: Set<string>;
   selectedMatchId?: string;
   onSelectMatchId: (id: string) => void;
   onDeleteMatch: (id: string) => void;
-  onChangeMatchCategory: (id: string, nextCategory: MatchCategory) => void;
+  onMoveMatch: (id: string, target: { category: MatchCategory; inhouseGroupId?: string }) => void;
 }
 
 function buildAiReviewPrompt(
@@ -62,11 +65,12 @@ function buildAiReviewPrompt(
 
 export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
   matches,
+  inhouseGroups,
   myAccountSet,
   selectedMatchId,
   onSelectMatchId,
   onDeleteMatch,
-  onChangeMatchCategory,
+  onMoveMatch,
 }) => {
   const [copied, setCopied] = useState(false);
 
@@ -402,20 +406,41 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                onChangeMatchCategory(
-                  selectedMatch.id,
-                  selectedMatch.category === 'personal' ? 'inhouse' : 'personal'
-                )
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
-              title="이 경기를 내전 칸과 개인 전적 칸 사이로 이동"
+            <label
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+              title="이 경기를 다른 내전 세션이나 개인 전적 칸으로 이동"
             >
-              <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400" />
-              {selectedMatch.category === 'personal' ? '내전 칸으로 이동' : '개인 칸으로 이동'}
-            </button>
+              <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="text-slate-400 text-[11px]">소속:</span>
+              <select
+                value={
+                  selectedMatch.category === 'personal'
+                    ? 'personal'
+                    : `inhouse:${resolveMatchGroupId(selectedMatch, inhouseGroups)}`
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'personal') {
+                    onMoveMatch(selectedMatch.id, { category: 'personal' });
+                  } else if (val.startsWith('inhouse:')) {
+                    onMoveMatch(selectedMatch.id, {
+                      category: 'inhouse',
+                      inhouseGroupId: val.slice('inhouse:'.length),
+                    });
+                  }
+                }}
+                className="bg-transparent text-slate-100 text-xs font-semibold outline-none cursor-pointer"
+              >
+                {inhouseGroups.map((g) => (
+                  <option key={g.id} value={`inhouse:${g.id}`} className="bg-slate-900 text-slate-100">
+                    {g.name}
+                  </option>
+                ))}
+                <option value="personal" className="bg-slate-900 text-emerald-300">
+                  개인 전적
+                </option>
+              </select>
+            </label>
             <button
               type="button"
               onClick={handleCopyPrompt}

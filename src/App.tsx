@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   User,
 } from 'lucide-react';
-import type { MatchCategory, ParsedMatch } from './types/rofl';
+import type { InhouseGroup, MatchCategory, ParsedMatch } from './types/rofl';
 import { parseRoflFile } from './lib/roflParser';
 import {
   clearAllMatches,
@@ -20,6 +20,14 @@ import {
   parseImportedBundle,
   saveMatches,
 } from './lib/storage';
+import {
+  createNextInhouseGroup,
+  DEFAULT_INHOUSE_GROUP_ID,
+  loadInhouseGroups,
+  resolveMatchGroupId,
+  SAMPLE_INHOUSE_GROUPS,
+  saveInhouseGroups,
+} from './lib/inhouseGroups';
 import {
   generateSampleInhouseMatches,
   SAMPLE_DEFAULT_MY_ACCOUNTS,
@@ -58,27 +66,46 @@ interface ToastState {
 export const App: React.FC = () => {
   const [realMatches, setRealMatches] = useState<ParsedMatch[]>([]);
   const [sampleMatches, setSampleMatches] = useState<ParsedMatch[] | null>(null);
+  const [inhouseGroups, setInhouseGroups] = useState<InhouseGroup[]>(() => loadInhouseGroups());
+  const [sampleGroups, setSampleGroups] = useState<InhouseGroup[]>(() =>
+    SAMPLE_INHOUSE_GROUPS.map((g) => ({ ...g }))
+  );
+
   const initialRoute = useMemo(() => parseHashToRoute(window.location.hash), []);
   const [mode, setMode] = useState<MatchCategory>(initialRoute.mode);
   const [inhouseTab, setInhouseTab] = useState<InhouseTabId>(initialRoute.inhouseTab);
   const [personalTab, setPersonalTab] = useState<PersonalTabId>(initialRoute.personalTab);
+  const [selectedGroupId, setSelectedGroupId] = useState<string>(
+    initialRoute.groupId ?? DEFAULT_INHOUSE_GROUP_ID
+  );
   const [includeInhouseInPersonal, setIncludeInhouseInPersonal] = useState<boolean>(true);
   const [selectedMatchId, setSelectedMatchId] = useState<string | undefined>(initialRoute.matchId);
   const [selectedSynergyPlayer, setSelectedSynergyPlayer] = useState<string | undefined>(
     initialRoute.playerKey
   );
 
+  const isSampleSession = sampleMatches !== null;
+  const activeGroups = isSampleSession ? sampleGroups : inhouseGroups;
+  const activeGroupId = activeGroups.some((g) => g.id === selectedGroupId)
+    ? selectedGroupId
+    : (activeGroups[0]?.id ?? DEFAULT_INHOUSE_GROUP_ID);
+  const activeGroup = activeGroups.find((g) => g.id === activeGroupId) ?? activeGroups[0];
+
   const navigateTo = (partial: Partial<RouteState>, replace = false) => {
     const next: RouteState = {
       mode: partial.mode ?? mode,
       inhouseTab: partial.inhouseTab ?? inhouseTab,
       personalTab: partial.personalTab ?? personalTab,
+      groupId: 'groupId' in partial ? partial.groupId : activeGroupId,
       matchId: 'matchId' in partial ? partial.matchId : selectedMatchId,
       playerKey: 'playerKey' in partial ? partial.playerKey : selectedSynergyPlayer,
     };
     setMode(next.mode);
     setInhouseTab(next.inhouseTab);
     setPersonalTab(next.personalTab);
+    if (next.groupId) {
+      setSelectedGroupId(next.groupId);
+    }
     setSelectedMatchId(next.matchId);
     setSelectedSynergyPlayer(next.playerKey);
     pushRouteHash(next, replace);
@@ -94,6 +121,7 @@ export const App: React.FC = () => {
       setMode(parsed.mode);
       setInhouseTab(parsed.inhouseTab);
       setPersonalTab(parsed.personalTab);
+      setSelectedGroupId(parsed.groupId ?? DEFAULT_INHOUSE_GROUP_ID);
       setSelectedMatchId(parsed.matchId);
       setSelectedSynergyPlayer(parsed.playerKey);
     };
@@ -111,7 +139,6 @@ export const App: React.FC = () => {
   const [isLoaded, setIsLoaded] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
-  const isSampleSession = sampleMatches !== null;
   const matches = sampleMatches ?? realMatches;
   const activeMyAccountKeys = isSampleSession ? sampleAccountKeys : myAccountKeys;
 
@@ -142,9 +169,26 @@ export const App: React.FC = () => {
 
   const myAccountSet = useMemo(() => new Set(activeMyAccountKeys), [activeMyAccountKeys]);
 
-  const inhouseMatches = useMemo(
+  const allInhouseMatches = useMemo(
     () => matches.filter((m) => (m.category ?? 'inhouse') === 'inhouse'),
     [matches]
+  );
+
+  const groupMatchCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const g of activeGroups) {
+      counts[g.id] = 0;
+    }
+    for (const m of allInhouseMatches) {
+      const gid = resolveMatchGroupId(m, activeGroups);
+      counts[gid] = (counts[gid] ?? 0) + 1;
+    }
+    return counts;
+  }, [activeGroups, allInhouseMatches]);
+
+  const inhouseMatches = useMemo(
+    () => allInhouseMatches.filter((m) => resolveMatchGroupId(m, activeGroups) === activeGroupId),
+    [allInhouseMatches, activeGroups, activeGroupId]
   );
 
   const personalOnlyMatches = useMemo(
@@ -194,11 +238,114 @@ export const App: React.FC = () => {
     showToast('success', `내 계정 ${normalized.length}개가 저장되었습니다.`);
   };
 
+  const handleSelectGroup = (groupId: string) => {
+    navigateTo({
+      mode: 'inhouse',
+      groupId,
+      matchId: undefined,
+      playerKey: undefined,
+    });
+  };
+
+  const handleAddGroup = () => {
+    const created = createNextInhouseGroup(activeGroups);
+    if (isSampleSession) {
+      setSampleGroups((prev) => [...prev, created]);
+    } else {
+      setInhouseGroups((prev) => {
+        const next = [...prev, created];
+        saveInhouseGroups(next);
+        return next;
+      });
+    }
+    navigateTo({
+      mode: 'inhouse',
+      groupId: created.id,
+      matchId: undefined,
+      playerKey: undefined,
+    });
+    showToast('success', `[${created.name}] 내전 세션을 추가했습니다.`);
+  };
+
+  const handleRenameGroup = (groupId: string, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    const updater = (prev: InhouseGroup[]) =>
+      prev.map((g) => (g.id === groupId ? { ...g, name: trimmed } : g));
+
+    if (isSampleSession) {
+      setSampleGroups(updater);
+    } else {
+      setInhouseGroups((prev) => {
+        const next = updater(prev);
+        saveInhouseGroups(next);
+        return next;
+      });
+    }
+    showToast('success', `세션 이름을 [${trimmed}](으)로 변경했습니다.`);
+  };
+
+  const handleDeleteGroup = async (groupId: string) => {
+    if (activeGroups.length <= 1) return;
+    const target = activeGroups.find((g) => g.id === groupId);
+    if (!target) return;
+
+    const groupMatches = allInhouseMatches.filter(
+      (m) => resolveMatchGroupId(m, activeGroups) === groupId
+    );
+    if (groupMatches.length > 0) {
+      const ok = window.confirm(
+        `[${target.name}] 세션과 포함된 ${groupMatches.length}판의 경기 기록을 함께 삭제할까요?`
+      );
+      if (!ok) return;
+    }
+
+    const remainingGroups = activeGroups.filter((g) => g.id !== groupId);
+    const deleteIds = new Set(groupMatches.map((m) => m.id));
+
+    if (isSampleSession) {
+      setSampleGroups(remainingGroups);
+      if (deleteIds.size > 0) {
+        setSampleMatches((prev) => (prev ? prev.filter((m) => !deleteIds.has(m.id)) : null));
+      }
+    } else {
+      setInhouseGroups(remainingGroups);
+      saveInhouseGroups(remainingGroups);
+      if (deleteIds.size > 0) {
+        for (const id of deleteIds) {
+          await deleteMatchById(id);
+        }
+        setRealMatches((prev) => prev.filter((m) => !deleteIds.has(m.id)));
+      }
+    }
+
+    if (activeGroupId === groupId && remainingGroups[0]) {
+      navigateTo(
+        {
+          mode: 'inhouse',
+          groupId: remainingGroups[0].id,
+          matchId: undefined,
+          playerKey: undefined,
+        },
+        true
+      );
+    }
+    showToast('success', `[${target.name}] 세션을 삭제했습니다.`);
+  };
+
   const handleFilesSelected = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
     if (files.length === 0) return;
 
     // 샘플 체험 중 실제 .rofl 업로드 시 자동으로 체험 종료 후 실제 데이터에 추가
+    const targetGroupId = isSampleSession
+      ? (inhouseGroups.some((g) => g.id === selectedGroupId)
+          ? selectedGroupId
+          : (inhouseGroups[0]?.id ?? DEFAULT_INHOUSE_GROUP_ID))
+      : activeGroupId;
+    const targetGroupName =
+      inhouseGroups.find((g) => g.id === targetGroupId)?.name ?? '내전';
+
     if (isSampleSession) {
       setSampleMatches(null);
     }
@@ -216,7 +363,11 @@ export const App: React.FC = () => {
           duplicates++;
         } else {
           existingIds.add(parsed.id);
-          parsedNew.push({ ...parsed, category: mode });
+          parsedNew.push({
+            ...parsed,
+            category: mode,
+            ...(mode === 'inhouse' ? { inhouseGroupId: targetGroupId } : {}),
+          });
         }
       } catch (err) {
         errors.push(err instanceof Error ? err.message : `${file.name} 파싱 실패`);
@@ -236,7 +387,7 @@ export const App: React.FC = () => {
       showToast('error', errors[0]);
     } else {
       const parts: string[] = [];
-      const label = mode === 'inhouse' ? '내전' : '개인 전적';
+      const label = mode === 'inhouse' ? targetGroupName : '개인 전적';
       if (parsedNew.length > 0) parts.push(`[${label}] ${parsedNew.length}판 추가 완료`);
       if (duplicates > 0) parts.push(`중복 ${duplicates}판 제외`);
       if (errors.length > 0) parts.push(`오류 ${errors.length}건`);
@@ -249,14 +400,21 @@ export const App: React.FC = () => {
       setSampleMatches(null);
       showToast('success', '샘플 체험을 종료하고 내 데이터로 돌아왔습니다.');
     } else {
-      setSampleMatches(generateSampleInhouseMatches());
+      const generated = generateSampleInhouseMatches().map((m, idx) =>
+        (m.category ?? 'inhouse') === 'inhouse'
+          ? { ...m, inhouseGroupId: idx % 3 === 0 ? 'group-2' : 'group-1' }
+          : m
+      );
+      setSampleGroups(SAMPLE_INHOUSE_GROUPS.map((g) => ({ ...g })));
+      setSampleMatches(generated);
       setSampleAccountKeys(SAMPLE_DEFAULT_MY_ACCOUNTS.map(normalizeAccountKey));
+      setSelectedGroupId('group-1');
       showToast('success', '임시 샘플 체험 세션을 열었습니다. (내 데이터와 분리됨)');
     }
   };
 
   const handleExportJson = () => {
-    const json = exportMatchesToJson(realMatches);
+    const json = exportMatchesToJson(realMatches, inhouseGroups);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -270,13 +428,25 @@ export const App: React.FC = () => {
   const handleImportJson = async (file: File) => {
     try {
       const text = await file.text();
-      const imported = parseImportedBundle(text).filter((m) => !m.isSample);
+      const bundle = parseImportedBundle(text);
+      const imported = bundle.matches.filter((m) => !m.isSample);
       if (imported.length === 0) {
         showToast('error', '가져올 경기 데이터가 없습니다.');
         return;
       }
       if (isSampleSession) {
         setSampleMatches(null);
+      }
+      if (bundle.inhouseGroups && bundle.inhouseGroups.length > 0) {
+        setInhouseGroups((prev) => {
+          const map = new Map(prev.map((g) => [g.id, g]));
+          for (const g of bundle.inhouseGroups!) {
+            if (!map.has(g.id)) map.set(g.id, g);
+          }
+          const merged = [...map.values()];
+          saveInhouseGroups(merged);
+          return merged;
+        });
       }
       await saveMatches(imported);
       setRealMatches((prev) => {
@@ -301,26 +471,38 @@ export const App: React.FC = () => {
     showToast('success', '경기를 삭제했습니다.');
   };
 
-  const handleChangeMatchCategory = async (id: string, nextCategory: MatchCategory) => {
+  const handleMoveMatch = async (
+    id: string,
+    target: { category: MatchCategory; inhouseGroupId?: string }
+  ) => {
+    const nextGroupId =
+      target.category === 'inhouse' ? (target.inhouseGroupId ?? activeGroupId) : undefined;
+    const targetLabel =
+      target.category === 'personal'
+        ? '개인 전적'
+        : (activeGroups.find((g) => g.id === nextGroupId)?.name ?? '내전');
+
     if (isSampleSession) {
       setSampleMatches((prev) =>
-        prev ? prev.map((m) => (m.id === id ? { ...m, category: nextCategory } : m)) : null
+        prev
+          ? prev.map((m) =>
+              m.id === id ? { ...m, category: target.category, inhouseGroupId: nextGroupId } : m
+            )
+          : null
       );
-      showToast(
-        'success',
-        `샘플 경기를 [${nextCategory === 'personal' ? '개인 전적' : '내전'}] 칸으로 이동했습니다.`
-      );
+      showToast('success', `샘플 경기를 [${targetLabel}](으)로 이동했습니다.`);
       return;
     }
-    const target = realMatches.find((m) => m.id === id);
-    if (!target) return;
-    const updated: ParsedMatch = { ...target, category: nextCategory };
+    const existing = realMatches.find((m) => m.id === id);
+    if (!existing) return;
+    const updated: ParsedMatch = {
+      ...existing,
+      category: target.category,
+      inhouseGroupId: nextGroupId,
+    };
     await saveMatches([updated]);
     setRealMatches((prev) => prev.map((m) => (m.id === id ? updated : m)));
-    showToast(
-      'success',
-      `경기를 [${nextCategory === 'personal' ? '개인 전적' : '내전'}] 칸으로 이동했습니다.`
-    );
+    showToast('success', `경기를 [${targetLabel}](으)로 이동했습니다.`);
   };
 
   const handleClearAll = async () => {
@@ -352,7 +534,14 @@ export const App: React.FC = () => {
       <DropZoneHeader
         mode={mode}
         onChangeMode={(nextMode) => navigateTo({ mode: nextMode })}
-        inhouseCount={inhouseMatches.length}
+        inhouseGroups={activeGroups}
+        activeGroupId={activeGroupId}
+        groupMatchCounts={groupMatchCounts}
+        onSelectGroup={handleSelectGroup}
+        onAddGroup={handleAddGroup}
+        onRenameGroup={handleRenameGroup}
+        onDeleteGroup={handleDeleteGroup}
+        inhouseCount={allInhouseMatches.length}
         personalCount={personalOnlyMatches.length}
         matchCount={matches.length}
         myAccountCount={activeMyAccountKeys.length}
@@ -470,7 +659,9 @@ export const App: React.FC = () => {
 
             {inhouseMatches.length === 0 ? (
               <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-10 text-center text-sm text-slate-400">
-                내전 칸에 등록된 경기가 없습니다. 상단 드롭존에 `.rofl` 파일을 추가해 주세요.
+                <strong className="text-amber-300">[{activeGroup?.name ?? '내전'}]</strong> 세션에
+                등록된 경기가 없습니다. 상단 드롭존에 <code className="text-amber-300">.rofl</code>{' '}
+                파일을 추가하거나 다른 내전 세션을 선택해 주세요.
               </div>
             ) : (
               <>
@@ -495,13 +686,14 @@ export const App: React.FC = () => {
                 {inhouseTab === 'matches' && (
                   <MatchDetailTab
                     matches={inhouseMatches}
+                    inhouseGroups={activeGroups}
                     myAccountSet={myAccountSet}
                     selectedMatchId={selectedMatchId}
                     onSelectMatchId={(matchId) =>
                       navigateTo({ mode: 'inhouse', inhouseTab: 'matches', matchId })
                     }
                     onDeleteMatch={handleDeleteMatch}
-                    onChangeMatchCategory={handleChangeMatchCategory}
+                    onMoveMatch={handleMoveMatch}
                   />
                 )}
               </>
@@ -547,13 +739,14 @@ export const App: React.FC = () => {
             {personalTab === 'personal-matches' && (
               <MatchDetailTab
                 matches={personalSourceMatches}
+                inhouseGroups={activeGroups}
                 myAccountSet={myAccountSet}
                 selectedMatchId={selectedMatchId}
                 onSelectMatchId={(matchId) =>
                   navigateTo({ mode: 'personal', personalTab: 'personal-matches', matchId })
                 }
                 onDeleteMatch={handleDeleteMatch}
-                onChangeMatchCategory={handleChangeMatchCategory}
+                onMoveMatch={handleMoveMatch}
               />
             )}
           </div>

@@ -4,6 +4,24 @@
 
 ---
 
+## 2026-12-17 — 멀티 내전 세션(친구 그룹 분리) 추가
+
+### 핵심 결론 & 설계 결정
+1. **친구 그룹별 내전 세션 분리 (`inhouseGroupId`)**
+   - 기본으로 `내전 1`, `내전 2` 2개 세션을 제공하고, `+` 버튼으로 원하는 만큼 새 세션을 동적 추가 가능.
+   - 세션 탭 인라인 이름 변경(더블클릭/연필 버튼) 및 삭제(2개 이상일 때, 포함 경기 삭제 확인) 지원.
+   - 기존 저장된 내전 경기(`inhouseGroupId` 미지정)는 첫 번째 세션(`group-1`)으로 자동 폴백하여 하위 호환 유지.
+2. **라우팅 · 경기 이동 · JSON 백업 연동**
+   - URL 해시 쿼리(`?group=...`)에 선택 세션을 반영해 새로고침·뒤로가기 상태 유지.
+   - 경기 상세에서 드롭다운으로 다른 내전 세션 또는 `개인 전적`으로 소속 이동 가능.
+   - `InhouseExportBundle`에 선택적 `inhouseGroups`를 포함해 JSON 백업/불러오기 시 세션 목록과 소속 보존.
+
+### 주요 변경 파일
+- 신규: `src/lib/inhouseGroups.ts`
+- 수정: `src/types/rofl.ts`, `src/lib/router.ts`, `src/lib/storage.ts`, `src/components/DropZoneHeader.tsx`, `src/components/MatchDetailTab.tsx`, `src/App.tsx`
+
+---
+
 ## 2026-12-17 — MVP 구축, GitHub Pages 배포 및 UX 고도화
 
 ### 핵심 결론 & 설계 결정

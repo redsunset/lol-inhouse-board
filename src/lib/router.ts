@@ -7,6 +7,7 @@ export interface RouteState {
   mode: MatchCategory;
   inhouseTab: InhouseTabId;
   personalTab: PersonalTabId;
+  groupId?: string;
   matchId?: string;
   playerKey?: string;
 }
@@ -25,6 +26,7 @@ export function parseHashToRoute(hash: string): RouteState {
   const segments = pathPart.split('/').filter(Boolean);
   const params = new URLSearchParams(queryPart);
 
+  const groupId = params.get('group') || undefined;
   const matchId = params.get('match') || undefined;
   const playerKey = params.get('player') || undefined;
 
@@ -35,6 +37,7 @@ export function parseHashToRoute(hash: string): RouteState {
       mode: 'personal',
       inhouseTab: 'overview',
       personalTab,
+      groupId,
       matchId,
       playerKey,
     };
@@ -48,6 +51,7 @@ export function parseHashToRoute(hash: string): RouteState {
     mode: 'inhouse',
     inhouseTab,
     personalTab: 'personal-overview',
+    groupId,
     matchId,
     playerKey,
   };
@@ -66,6 +70,9 @@ export function buildHashFromRoute(state: RouteState): string {
   }
 
   const sub = state.inhouseTab;
+  if (state.groupId && state.groupId !== 'group-1') {
+    params.set('group', state.groupId);
+  }
   if (sub === 'matches' && state.matchId) {
     params.set('match', state.matchId);
   }

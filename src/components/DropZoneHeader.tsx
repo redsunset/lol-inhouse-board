@@ -11,12 +11,24 @@ import {
   Users,
   User,
   LogOut,
+  Plus,
+  Pencil,
+  X,
+  Check,
+  Layers,
 } from 'lucide-react';
-import type { MatchCategory } from '../types/rofl';
+import type { InhouseGroup, MatchCategory } from '../types/rofl';
 
 interface DropZoneHeaderProps {
   mode: MatchCategory;
   onChangeMode: (mode: MatchCategory) => void;
+  inhouseGroups: InhouseGroup[];
+  activeGroupId: string;
+  groupMatchCounts: Record<string, number>;
+  onSelectGroup: (groupId: string) => void;
+  onAddGroup: () => void;
+  onRenameGroup: (groupId: string, newName: string) => void;
+  onDeleteGroup: (groupId: string) => void;
   inhouseCount: number;
   personalCount: number;
   matchCount: number;
@@ -34,6 +46,13 @@ interface DropZoneHeaderProps {
 export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
   mode,
   onChangeMode,
+  inhouseGroups,
+  activeGroupId,
+  groupMatchCounts,
+  onSelectGroup,
+  onAddGroup,
+  onRenameGroup,
+  onDeleteGroup,
   inhouseCount,
   personalCount,
   matchCount,
@@ -48,8 +67,32 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
   onClearAll,
 }) => {
   const [isDragging, setIsDragging] = useState(false);
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
   const roflInputRef = useRef<HTMLInputElement>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
+
+  const activeGroup = inhouseGroups.find((g) => g.id === activeGroupId) ?? inhouseGroups[0];
+
+  const startRename = (group: InhouseGroup) => {
+    setEditingGroupId(group.id);
+    setEditingName(group.name);
+  };
+
+  const commitRename = () => {
+    if (!editingGroupId) return;
+    const trimmed = editingName.trim();
+    if (trimmed) {
+      onRenameGroup(editingGroupId, trimmed);
+    }
+    setEditingGroupId(null);
+    setEditingName('');
+  };
+
+  const cancelRename = () => {
+    setEditingGroupId(null);
+    setEditingName('');
+  };
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -282,9 +325,10 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
               <FileArchive className={`w-4 h-4 shrink-0 ${isDragging ? 'text-amber-400' : 'text-slate-500'}`} />
               <span className="truncate">
                 <strong className="text-slate-200">
-                  [{mode === 'inhouse' ? '내전' : '개인 전적'}]
+                  [{mode === 'inhouse' ? (activeGroup?.name ?? '내전') : '개인 전적'}]
                 </strong>{' '}
-                칸으로 <strong className="text-slate-200">.rofl 파일</strong> 드래그&amp;드롭
+                {mode === 'inhouse' ? '세션으로' : '칸으로'}{' '}
+                <strong className="text-slate-200">.rofl 파일</strong> 드래그&amp;드롭
                 <span className="hidden lg:inline text-slate-500">
                   {' '}
                   (내 문서 \ League of Legends \ Replays)
@@ -296,6 +340,124 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
             </span>
           </div>
         </div>
+
+        {/* Inhouse Session Switcher (내전 그룹 1, 2, ... +) */}
+        {mode === 'inhouse' && (
+          <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 shrink-0 mr-1">
+              <Layers className="w-3.5 h-3.5" />
+              내전 세션
+            </span>
+
+            {inhouseGroups.map((group) => {
+              const isActive = group.id === activeGroup?.id;
+              const isEditing = editingGroupId === group.id;
+              const count = groupMatchCounts[group.id] ?? 0;
+
+              if (isEditing) {
+                return (
+                  <div
+                    key={group.id}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 border border-amber-500/60 shrink-0"
+                  >
+                    <input
+                      type="text"
+                      value={editingName}
+                      onChange={(e) => setEditingName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') commitRename();
+                        if (e.key === 'Escape') cancelRename();
+                      }}
+                      onBlur={commitRename}
+                      maxLength={24}
+                      autoFocus
+                      className="w-28 bg-transparent text-xs font-semibold text-white outline-none"
+                      placeholder="세션 이름"
+                    />
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={commitRename}
+                      className="p-0.5 rounded text-emerald-400 hover:bg-emerald-500/15 cursor-pointer"
+                      title="저장"
+                    >
+                      <Check className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={group.id}
+                  onClick={() => onSelectGroup(group.id)}
+                  onDoubleClick={() => startRename(group)}
+                  className={`group inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer shrink-0 select-none ${
+                    isActive
+                      ? 'bg-amber-500/15 text-amber-200 border-amber-500/45 shadow-sm shadow-amber-500/10'
+                      : 'bg-slate-900/70 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200'
+                  }`}
+                  title="클릭하여 세션 전환 · 더블클릭으로 이름 변경"
+                >
+                  <span className="max-w-[140px] truncate">{group.name}</span>
+                  <span
+                    className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
+                      isActive
+                        ? 'bg-amber-500/25 text-amber-200'
+                        : 'bg-slate-800 text-slate-500'
+                    }`}
+                  >
+                    {count}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      startRename(group);
+                    }}
+                    className={`p-0.5 rounded transition cursor-pointer ${
+                      isActive
+                        ? 'text-amber-300/70 hover:text-amber-200 hover:bg-amber-500/20'
+                        : 'opacity-0 group-hover:opacity-100 text-slate-500 hover:text-slate-200 hover:bg-slate-800'
+                    }`}
+                    title="세션 이름 변경"
+                  >
+                    <Pencil className="w-3 h-3" />
+                  </button>
+
+                  {inhouseGroups.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteGroup(group.id);
+                      }}
+                      className={`p-0.5 rounded transition cursor-pointer ${
+                        isActive
+                          ? 'text-amber-300/60 hover:text-rose-300 hover:bg-rose-500/20'
+                          : 'opacity-0 group-hover:opacity-100 text-slate-500 hover:text-rose-300 hover:bg-rose-500/20'
+                      }`}
+                      title="세션 삭제"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={onAddGroup}
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-bold bg-slate-900/80 hover:bg-amber-500/20 text-slate-400 hover:text-amber-300 border border-dashed border-slate-700 hover:border-amber-500/50 transition cursor-pointer shrink-0"
+              title="새 내전 세션 추가"
+              aria-label="새 내전 세션 추가"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

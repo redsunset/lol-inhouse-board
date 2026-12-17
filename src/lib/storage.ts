@@ -1,4 +1,4 @@
-import type { InhouseExportBundle, ParsedMatch } from '../types/rofl';
+import type { InhouseExportBundle, InhouseGroup, ParsedMatch } from '../types/rofl';
 
 const DB_NAME = 'rofl-inhouse-board-db';
 const DB_VERSION = 1;
@@ -70,22 +70,48 @@ export async function clearAllMatches(): Promise<void> {
   });
 }
 
-export function exportMatchesToJson(matches: ParsedMatch[]): string {
+export function exportMatchesToJson(
+  matches: ParsedMatch[],
+  inhouseGroups?: InhouseGroup[]
+): string {
   const bundle: InhouseExportBundle = {
     version: 1,
     exportedAt: Date.now(),
     matches,
+    ...(inhouseGroups && inhouseGroups.length > 0 ? { inhouseGroups } : {}),
   };
   return JSON.stringify(bundle, null, 2);
 }
 
-export function parseImportedBundle(jsonText: string): ParsedMatch[] {
+export interface ImportedBundleData {
+  matches: ParsedMatch[];
+  inhouseGroups?: InhouseGroup[];
+}
+
+export function parseImportedBundle(jsonText: string): ImportedBundleData {
   const parsed = JSON.parse(jsonText) as Partial<InhouseExportBundle> | ParsedMatch[];
   if (Array.isArray(parsed)) {
-    return parsed.filter((m) => m && typeof m.id === 'string' && Array.isArray(m.players));
+    return {
+      matches: parsed.filter((m) => m && typeof m.id === 'string' && Array.isArray(m.players)),
+    };
   }
   if (parsed && Array.isArray(parsed.matches)) {
-    return parsed.matches.filter((m) => m && typeof m.id === 'string' && Array.isArray(m.players));
+    const validGroups = Array.isArray(parsed.inhouseGroups)
+      ? parsed.inhouseGroups.filter(
+          (g): g is InhouseGroup =>
+            g &&
+            typeof g.id === 'string' &&
+            g.id.trim().length > 0 &&
+            typeof g.name === 'string' &&
+            g.name.trim().length > 0
+        )
+      : undefined;
+    return {
+      matches: parsed.matches.filter(
+        (m) => m && typeof m.id === 'string' && Array.isArray(m.players)
+      ),
+      inhouseGroups: validGroups && validGroups.length > 0 ? validGroups : undefined,
+    };
   }
   throw new Error('올바른 내전 백업 JSON 형식이 아닙니다.');
 }
