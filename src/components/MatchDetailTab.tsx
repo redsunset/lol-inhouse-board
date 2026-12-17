@@ -1,0 +1,494 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Trophy,
+  ShieldAlert,
+  Flame,
+  Copy,
+  Check,
+  Trash2,
+  Swords,
+  Star,
+} from 'lucide-react';
+import type { ParsedMatch, PlayerEfficiencyMetrics, PlayerMatchStats, TeamId } from '../types/rofl';
+import {
+  analyzeMatchEfficiency,
+  buildLaneMatchups,
+  formatDuration,
+  formatKda,
+  POSITION_LABELS,
+} from '../lib/analytics';
+
+interface MatchDetailTabProps {
+  matches: ParsedMatch[];
+  onDeleteMatch: (id: string) => void;
+}
+
+function buildAiReviewPrompt(
+  match: ParsedMatch,
+  metrics: PlayerEfficiencyMetrics[]
+): string {
+  const metricMap = new Map(metrics.map((m) => [`${m.team}:${m.playerKey}`, m]));
+  const formatTeam = (team: TeamId, label: string) => {
+    const list = match.players.filter((p) => p.team === team);
+    const lines = list.map((p) => {
+      const m = metricMap.get(`${team}:${p.playerKey}`);
+      const badges = m?.badges.map((b) => b.label).join(', ') || '없음';
+      return `- [${POSITION_LABELS[p.position]}] ${p.name} (${p.champion}): ${p.kills}/${p.deaths}/${p.assists}, CS ${p.cs}, 골드 ${p.goldEarned}, 딜량 ${p.damageToChampions} (1k골드당 ${Math.round(m?.dmgPer1kGold ?? 0)}딜, 효율 ${(m?.efficiencyRatio ?? 1).toFixed(2)}x), 시야 ${p.visionScore}(핑와 ${p.controlWardsBought}), 사망시간비율 ${(m?.deadTimeRatio ?? 0).toFixed(1)}% | 태그: ${m?.roleTag ?? '-'} | 뱃지: ${badges}`;
+    });
+    return `### ${label} (${match.winningTeam === team ? '승리' : '패배'})\n${lines.join('\n')}`;
+  };
+
+  return [
+    `다음 리그 오브 레전드 5:5 내전 경기(.rofl 메타데이터)를 분석해서, 승패 요인·핵심 캐리·아쉬웠던 플레이어(범인)와 다음 판 개선 포인트를 재미있고 날카롭게 요약해줘.`,
+    `- 경기 ID: ${match.id} | 시간: ${formatDuration(match.gameDurationSec)} | 패치: ${match.gameVersion}`,
+    '',
+    formatTeam(100, '블루팀'),
+    '',
+    formatTeam(200, '레드팀'),
+  ].join('\n');
+}
+
+export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
+  matches,
+  onDeleteMatch,
+}) => {
+  const [selectedId, setSelectedId] = useState<string>(matches[0]?.id ?? '');
+  const [copied, setCopied] = useState(false);
+
+  const selectedMatch = useMemo(() => {
+    return matches.find((m) => m.id === selectedId) ?? matches[0] ?? null;
+  }, [matches, selectedId]);
+
+  const metrics = useMemo(
+    () => (selectedMatch ? analyzeMatchEfficiency(selectedMatch) : []),
+    [selectedMatch]
+  );
+
+  const matchups = useMemo(
+    () => (selectedMatch ? buildLaneMatchups(selectedMatch, metrics) : []),
+    [selectedMatch, metrics]
+  );
+
+  if (!selectedMatch) {
+    return (
+      <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-10 text-center text-sm text-slate-400">
+        표시할 경기가 없습니다. `.rofl` 파일을 추가하거나 샘플 데이터를 불러오세요.
+      </div>
+    );
+  }
+
+  const metricMap = new Map(metrics.map((m) => [`${m.team}:${m.playerKey}`, m]));
+  const mvp = metrics.find((m) => m.roleTag === 'MVP');
+  const ace = metrics.find((m) => m.roleTag === 'ACE');
+  const culprit = metrics.find((m) => m.roleTag === 'CULPRIT');
+  const effKing = [...metrics]
+    .filter((m) => m.position !== 'UTILITY')
+    .sort((a, b) => b.dmgPer1kGold - a.dmgPer1kGold)[0];
+
+  const handleCopyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(buildAiReviewPrompt(selectedMatch, metrics));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const renderTeamTable = (team: TeamId) => {
+    const isBlue = team === 100;
+    const isWin = selectedMatch.winningTeam === team;
+    const teamPlayers = selectedMatch.players.filter((p) => p.team === team);
+    const totalKills = teamPlayers.reduce((s, p) => s + p.kills, 0);
+    const totalGold = teamPlayers.reduce((s, p) => s + p.goldEarned, 0);
+    const maxDmg = Math.max(1, ...selectedMatch.players.map((p) => p.damageToChampions));
+
+    return (
+      <div
+        className={`rounded-2xl border overflow-hidden ${
+          isBlue
+            ? 'bg-sky-950/15 border-sky-500/25'
+            : 'bg-rose-950/15 border-rose-500/25'
+        }`}
+      >
+        <div className="px-4 py-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 bg-slate-950/50">
+          <div className="flex items-center gap-2">
+            <span
+              className={`text-xs font-bold px-2 py-0.5 rounded ${
+                isBlue
+                  ? 'bg-sky-500/20 text-sky-300'
+                  : 'bg-rose-500/20 text-rose-300'
+              }`}
+            >
+              {isBlue ? '블루팀' : '레드팀'}
+            </span>
+            <span
+              className={`text-xs font-bold ${
+                isWin ? 'text-emerald-400' : 'text-slate-400'
+              }`}
+            >
+              {isWin ? 'VICTORY' : 'DEFEAT'}
+            </span>
+          </div>
+          <div className="flex items-center gap-4 text-xs font-mono text-slate-400">
+            <span>총 킬: <strong className="text-white">{totalKills}</strong></span>
+            <span>총 골드: <strong className="text-amber-300">{(totalGold / 1000).toFixed(1)}k</strong></span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-slate-800/70 text-[11px] text-slate-400 bg-slate-950/30">
+                <th className="py-2.5 px-3">플레이어 / 챔피언</th>
+                <th className="py-2.5 px-2.5">KDA</th>
+                <th className="py-2.5 px-2.5">CS / 골드</th>
+                <th className="py-2.5 px-2.5">챔피언 딜량</th>
+                <th className="py-2.5 px-2.5">1k골드당 딜 (효율)</th>
+                <th className="py-2.5 px-2.5">시야 / 핑와</th>
+                <th className="py-2.5 px-2.5">회색화면</th>
+                <th className="py-2.5 px-3">뱃지 &amp; 판정</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/50">
+              {teamPlayers.map((p: PlayerMatchStats) => {
+                const m = metricMap.get(`${team}:${p.playerKey}`);
+                const dmgPct = (p.damageToChampions / maxDmg) * 100;
+                const eff = m?.efficiencyRatio ?? 1;
+                return (
+                  <tr key={p.playerKey} className="hover:bg-slate-800/30 transition">
+                    <td className="py-2.5 px-3">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">
+                          {POSITION_LABELS[p.position]}
+                        </span>
+                        <span className="font-bold text-white">{p.name}</span>
+                        {m?.roleTag === 'MVP' && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-extrabold">
+                            MVP
+                          </span>
+                        )}
+                        {m?.roleTag === 'ACE' && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 border border-sky-400/40 font-bold">
+                            ACE
+                          </span>
+                        )}
+                        {m?.roleTag === 'CULPRIT' && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-500/40 font-bold">
+                            🕵️ 범인
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        {p.champion} · Lv.{p.level} · 임팩트 {m?.impactScore ?? 50}점
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2.5 font-mono">
+                      <div className="font-semibold text-white">
+                        {p.kills}/{p.deaths}/{p.assists}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {formatKda(p.kills, p.deaths, p.assists)} · KP {(m?.killParticipation ?? 0).toFixed(0)}%
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2.5 font-mono">
+                      <div className="text-slate-200">{p.cs} CS</div>
+                      <div className="text-[11px] text-amber-300/90">
+                        {(p.goldEarned / 1000).toFixed(1)}k ({(m?.goldShare ?? 0).toFixed(0)}%)
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2.5 min-w-[110px]">
+                      <div className="font-mono font-semibold text-slate-100">
+                        {p.damageToChampions.toLocaleString()}
+                      </div>
+                      <div className="mt-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            isBlue ? 'bg-sky-400' : 'bg-rose-400'
+                          }`}
+                          style={{ width: `${Math.max(4, dmgPct)}%` }}
+                        />
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2.5 font-mono">
+                      <div className="font-bold text-white">
+                        {Math.round(m?.dmgPer1kGold ?? 0).toLocaleString()}
+                      </div>
+                      <div
+                        className={`text-[11px] font-semibold ${
+                          eff >= 1.15
+                            ? 'text-emerald-400'
+                            : eff <= 0.8
+                              ? 'text-rose-400'
+                              : 'text-slate-400'
+                        }`}
+                      >
+                        {eff.toFixed(2)}x
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2.5 font-mono">
+                      <div className="text-slate-200">{p.visionScore}점</div>
+                      <div className="text-[11px] text-slate-400">
+                        핑와 {p.controlWardsBought}개
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2.5 font-mono">
+                      <div
+                        className={`font-semibold ${
+                          (m?.deadTimeRatio ?? 0) >= 18 ? 'text-rose-400' : 'text-slate-300'
+                        }`}
+                      >
+                        {(m?.deadTimeRatio ?? 0).toFixed(1)}%
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        {formatDuration(p.totalTimeSpentDead)}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="flex flex-wrap gap-1">
+                        {(m?.badges ?? []).slice(0, 3).map((b) => (
+                          <span
+                            key={b.id}
+                            title={b.description}
+                            className={`text-[10px] px-1.5 py-0.5 rounded border whitespace-nowrap ${
+                              b.tone === 'gold'
+                                ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                : b.tone === 'positive'
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                  : b.tone === 'roast'
+                                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                    : 'bg-slate-800 text-slate-300 border-slate-700'
+                            }`}
+                          >
+                            {b.emoji} {b.label}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      {/* Match Selector Sidebar */}
+      <div className="xl:col-span-3 space-y-2.5">
+        <div className="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">
+          경기 목록 ({matches.length}판)
+        </div>
+        <div className="space-y-2 max-h-[75vh] overflow-y-auto pr-1">
+          {matches.map((m) => {
+            const isSelected = m.id === selectedMatch.id;
+            const dateStr = new Date(m.playedAt).toLocaleDateString('ko-KR', {
+              month: 'short',
+              day: 'numeric',
+            });
+            return (
+              <div
+                key={m.id}
+                onClick={() => setSelectedId(m.id)}
+                className={`rounded-xl border p-3 cursor-pointer transition ${
+                  isSelected
+                    ? 'bg-slate-800/90 border-amber-500/60 shadow-md shadow-amber-500/10'
+                    : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded ${
+                      m.winningTeam === 100
+                        ? 'bg-sky-500/20 text-sky-300'
+                        : 'bg-rose-500/20 text-rose-300'
+                    }`}
+                  >
+                    {m.winningTeam === 100 ? '블루팀 승' : '레드팀 승'}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] text-slate-400 font-mono">
+                      {formatDuration(m.gameDurationSec)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteMatch(m.id);
+                      }}
+                      className="p-1 rounded hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 transition cursor-pointer"
+                      title="이 경기 삭제"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-2 text-xs font-semibold text-slate-200 truncate">
+                  {m.fileName}
+                </div>
+                <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>{dateStr}</span>
+                  <span>v{m.gameVersion.split('.').slice(0, 2).join('.')}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Match Detail Main Panel */}
+      <div className="xl:col-span-9 space-y-5">
+        {/* Header Bar */}
+        <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-bold text-white">{selectedMatch.fileName}</h2>
+              {selectedMatch.isSample && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                  샘플
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-400 mt-0.5">
+              경기 시간 {formatDuration(selectedMatch.gameDurationSec)} · 패치{' '}
+              {selectedMatch.gameVersion} · ID: {selectedMatch.id}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopyPrompt}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition cursor-pointer"
+          >
+            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            {copied ? '복사 완료!' : 'AI 복기용 요약 복사'}
+          </button>
+        </div>
+
+        {/* 4 Highlight Awards (MVP / ACE / 범인 / 가성비 1위) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {mvp && (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-300">
+                <Trophy className="w-3.5 h-3.5" /> 경기 MVP
+              </div>
+              <div className="mt-1.5 text-sm font-bold text-white truncate">{mvp.name}</div>
+              <div className="text-[11px] text-slate-400">
+                {mvp.champion} · 임팩트 {mvp.impactScore}점
+              </div>
+            </div>
+          )}
+          {ace && (
+            <div className="rounded-xl bg-sky-500/10 border border-sky-500/30 p-3.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-300">
+                <Star className="w-3.5 h-3.5" /> 패배팀 ACE (통나무)
+              </div>
+              <div className="mt-1.5 text-sm font-bold text-white truncate">{ace.name}</div>
+              <div className="text-[11px] text-slate-400">
+                {ace.champion} · 임팩트 {ace.impactScore}점
+              </div>
+            </div>
+          )}
+          {culprit && (
+            <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-300">
+                <ShieldAlert className="w-3.5 h-3.5" /> 오늘의 범인
+              </div>
+              <div className="mt-1.5 text-sm font-bold text-white truncate">{culprit.name}</div>
+              <div className="text-[11px] text-slate-400">
+                {culprit.champion} · 임팩트 {culprit.impactScore}점
+              </div>
+            </div>
+          )}
+          {effKing && (
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
+                <Flame className="w-3.5 h-3.5" /> 가성비 1위
+              </div>
+              <div className="mt-1.5 text-sm font-bold text-white truncate">{effKing.name}</div>
+              <div className="text-[11px] text-slate-400">
+                1k골드당 {Math.round(effKing.dmgPer1kGold).toLocaleString()}딜 ({effKing.efficiencyRatio.toFixed(2)}x)
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Lane Matchup 1:1 Comparison */}
+        <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Swords className="w-4 h-4 text-amber-400" />
+            <h3 className="text-sm font-bold text-white">맞라이너 1:1 성적표 (라인 차이)</h3>
+          </div>
+          <div className="space-y-2">
+            {matchups.map((lu) => (
+              <div
+                key={lu.position}
+                className="grid grid-cols-12 items-center gap-2 rounded-xl bg-slate-950/60 border border-slate-800/80 px-3 py-2 text-xs"
+              >
+                {/* Blue side */}
+                <div className="col-span-5 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-sky-300 truncate">{lu.blue.name}</span>
+                      {lu.winner === 'blue' && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold shrink-0">
+                          우세
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {lu.blue.champion} · {lu.blue.kills}/{lu.blue.deaths}/{lu.blue.assists} ·{' '}
+                      {Math.round(lu.blueMetrics.dmgPer1kGold)}/1kG
+                    </div>
+                  </div>
+                  <div className="font-mono font-bold text-sky-300 shrink-0">
+                    {lu.blueMetrics.impactScore}
+                  </div>
+                </div>
+
+                {/* Center Position + Diff */}
+                <div className="col-span-2 text-center">
+                  <div className="text-[11px] font-bold text-amber-300">
+                    {POSITION_LABELS[lu.position]}
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-500">
+                    {lu.goldDiff >= 0 ? `+${(lu.goldDiff / 1000).toFixed(1)}kG` : `${(lu.goldDiff / 1000).toFixed(1)}kG`}
+                  </div>
+                </div>
+
+                {/* Red side */}
+                <div className="col-span-5 flex items-center justify-between gap-2 flex-row-reverse text-right">
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-end gap-1.5">
+                      {lu.winner === 'red' && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold shrink-0">
+                          우세
+                        </span>
+                      )}
+                      <span className="font-bold text-rose-300 truncate">{lu.red.name}</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {lu.red.champion} · {lu.red.kills}/{lu.red.deaths}/{lu.red.assists} ·{' '}
+                      {Math.round(lu.redMetrics.dmgPer1kGold)}/1kG
+                    </div>
+                  </div>
+                  <div className="font-mono font-bold text-rose-300 shrink-0">
+                    {lu.redMetrics.impactScore}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Team Scoreboards */}
+        <div className="space-y-4">
+          {renderTeamTable(100)}
+          {renderTeamTable(200)}
+        </div>
+      </div>
+    </div>
+  );
+};
