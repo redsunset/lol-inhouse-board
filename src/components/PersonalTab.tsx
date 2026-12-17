@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   UserCheck,
   Flame,
@@ -7,8 +7,11 @@ import {
   Swords,
   Layers,
   ChevronRight,
+  Search,
+  ChevronDown,
 } from 'lucide-react';
 import type { PersonalSummary } from '../lib/personalAnalytics';
+import type { Position } from '../types/rofl';
 import { formatDuration, formatKda, POSITION_LABELS } from '../lib/analytics';
 import { getChampionKoreanName, useChampionNameMap } from '../lib/ddragon';
 import { NO_MY_ACCOUNT_OVERRIDE } from '../lib/myAccounts';
@@ -32,6 +35,39 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
   onSelectMatch,
 }) => {
   const champMap = useChampionNameMap();
+  const [posFilter, setPosFilter] = useState<'ALL' | Position>('ALL');
+  const [resultFilter, setResultFilter] = useState<'ALL' | 'WIN' | 'LOSS'>('ALL');
+  const [query, setQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(15);
+
+  const filteredEntries = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return summary.entries.filter(({ me }) => {
+      if (posFilter !== 'ALL' && me.position !== posFilter) return false;
+      if (resultFilter === 'WIN' && !me.win) return false;
+      if (resultFilter === 'LOSS' && me.win) return false;
+      if (q) {
+        const koChamp = getChampionKoreanName(me.champion, champMap).toLowerCase();
+        const matchChamp = me.champion.toLowerCase().includes(q) || koChamp.includes(q);
+        const matchName = me.name.toLowerCase().includes(q);
+        if (!matchChamp && !matchName) return false;
+      }
+      return true;
+    });
+  }, [summary.entries, posFilter, resultFilter, query, champMap]);
+
+  const hasActiveFilter = posFilter !== 'ALL' || resultFilter !== 'ALL' || query.trim() !== '';
+  const filteredWins = filteredEntries.filter((e) => e.me.win).length;
+  const visibleEntries = filteredEntries.slice(0, visibleCount);
+  const remainingCount = filteredEntries.length - visibleEntries.length;
+
+  const resetFilters = () => {
+    setPosFilter('ALL');
+    setResultFilter('ALL');
+    setQuery('');
+    setVisibleCount(15);
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Bar: Connected Accounts + Include Inhouse Toggle */}
@@ -368,18 +404,104 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
           </div>
 
           {/* Personal Match History Cards */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between px-1">
-              <h3 className="text-sm font-bold text-white">
-                내 경기 기록 ({summary.entries.length}판)
-              </h3>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-white">
+                  내 경기 기록 ({filteredEntries.length}
+                  {hasActiveFilter ? ` / ${summary.entries.length}` : ''}판)
+                </h3>
+                {hasActiveFilter && filteredEntries.length > 0 && (
+                  <span className="text-[11px] font-mono text-slate-400">
+                    {filteredWins}승 {filteredEntries.length - filteredWins}패 (
+                    {((filteredWins / filteredEntries.length) * 100).toFixed(0)}%)
+                  </span>
+                )}
+              </div>
               <span className="text-[11px] text-slate-400">
                 경기를 클릭하면 10명 상세 스코어보드로 이동합니다
               </span>
             </div>
 
-            <div className="space-y-2">
-              {summary.entries.map(({ match, me, metrics }) => {
+            {/* Filter Bar */}
+            <div className="rounded-xl bg-slate-900/70 border border-slate-800 p-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['ALL', 'WIN', 'LOSS'] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => {
+                      setResultFilter(r);
+                      setVisibleCount(15);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                      resultFilter === r
+                        ? r === 'WIN'
+                          ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                          : r === 'LOSS'
+                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                            : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                        : 'bg-slate-950/60 text-slate-400 border border-slate-800 hover:text-slate-200'
+                    }`}
+                  >
+                    {r === 'ALL' ? '전체' : r === 'WIN' ? '승리' : '패배'}
+                  </button>
+                ))}
+
+                <div className="w-px h-4 bg-slate-800 mx-0.5 hidden sm:block" />
+
+                {(['ALL', 'TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const).map((pos) => (
+                  <button
+                    key={pos}
+                    type="button"
+                    onClick={() => {
+                      setPosFilter(pos);
+                      setVisibleCount(15);
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                      posFilter === pos
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                        : 'bg-slate-950/60 text-slate-400 border border-slate-800 hover:text-slate-200'
+                    }`}
+                  >
+                    {pos === 'ALL' ? '전 라인' : POSITION_LABELS[pos]}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-48">
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setVisibleCount(15);
+                    }}
+                    placeholder="챔피언 · 계정 검색..."
+                    className="w-full pl-8 pr-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
+                  >
+                    초기화
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {filteredEntries.length === 0 ? (
+              <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-8 text-center text-xs text-slate-400">
+                조건에 맞는 경기가 없습니다.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {visibleEntries.map(({ match, me, metrics }) => {
                 const isPersonal = match.category === 'personal';
                 const isDirectOverride =
                   Boolean(match.myPlayerKeyOverride) &&
@@ -493,8 +615,20 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
                     </div>
                   </div>
                 );
-              })}
-            </div>
+                })}
+
+                {remainingCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((c) => c + 15)}
+                    className="w-full py-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                    이전 경기 더보기 ({remainingCount}판 남음)
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}

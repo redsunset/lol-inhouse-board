@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Trophy,
   ShieldAlert,
@@ -8,6 +8,8 @@ import {
   Star,
   ArrowLeftRight,
   UserCheck,
+  Search,
+  ChevronDown,
 } from 'lucide-react';
 import type {
   InhouseGroup,
@@ -77,6 +79,41 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
   onOverrideMatchAccount,
 }) => {
   const champMap = useChampionNameMap();
+  const [listQuery, setListQuery] = useState('');
+  const [listFilter, setListFilter] = useState<'ALL' | 'FIRST' | 'SECOND'>('ALL');
+  const [visibleMatchesCount, setVisibleMatchesCount] = useState(20);
+
+  const filteredMatches = useMemo(() => {
+    const q = listQuery.trim().toLowerCase();
+    return matches.filter((m) => {
+      if (listFilter !== 'ALL') {
+        if (mode === 'personal') {
+          const myPlayers = resolveMyPlayersInMatch(m, myAccountSet);
+          const isWin = myPlayers.length > 0 && myPlayers.every((p) => p.win);
+          const isLoss = myPlayers.length > 0 && myPlayers.every((p) => !p.win);
+          if (listFilter === 'FIRST' && !isWin) return false;
+          if (listFilter === 'SECOND' && !isLoss) return false;
+        } else {
+          if (listFilter === 'FIRST' && m.winningTeam !== 100) return false;
+          if (listFilter === 'SECOND' && m.winningTeam !== 200) return false;
+        }
+      }
+      if (q) {
+        if (m.fileName.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)) return true;
+        return m.players.some(
+          (p) =>
+            p.name.toLowerCase().includes(q) ||
+            p.champion.toLowerCase().includes(q) ||
+            getChampionKoreanName(p.champion, champMap).toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [matches, listQuery, listFilter, mode, myAccountSet, champMap]);
+
+  const visibleMatches = filteredMatches.slice(0, visibleMatchesCount);
+  const remainingMatches = filteredMatches.length - visibleMatches.length;
+
   const selectedMatch = useMemo(() => {
     return matches.find((m) => m.id === selectedMatchId) ?? matches[0] ?? null;
   }, [matches, selectedMatchId]);
@@ -344,11 +381,62 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
       {/* Match Selector Sidebar */}
       <div className="xl:col-span-3 space-y-2.5">
-        <div className="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">
-          경기 목록 ({matches.length}판)
+        <div className="flex items-center justify-between px-1">
+          <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            경기 목록 ({filteredMatches.length}
+            {filteredMatches.length !== matches.length ? `/${matches.length}` : ''}판)
+          </div>
+          <div className="flex items-center gap-1">
+            {(['ALL', 'FIRST', 'SECOND'] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => {
+                  setListFilter(f);
+                  setVisibleMatchesCount(20);
+                }}
+                className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition cursor-pointer ${
+                  listFilter === f
+                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                    : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'
+                }`}
+              >
+                {f === 'ALL'
+                  ? '전체'
+                  : mode === 'personal'
+                    ? f === 'FIRST'
+                      ? '승리'
+                      : '패배'
+                    : f === 'FIRST'
+                      ? '블루'
+                      : '레드'}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="space-y-2 max-h-[75vh] overflow-y-auto pr-1">
-          {matches.map((m) => {
+
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={listQuery}
+            onChange={(e) => {
+              setListQuery(e.target.value);
+              setVisibleMatchesCount(20);
+            }}
+            placeholder="플레이어 · 챔피언 검색..."
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
+          />
+        </div>
+
+        <div className="space-y-2 max-h-[70vh] overflow-y-auto pr-1">
+          {filteredMatches.length === 0 ? (
+            <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-6 text-center text-xs text-slate-500">
+              검색 결과가 없습니다.
+            </div>
+          ) : (
+            <>
+              {visibleMatches.map((m) => {
             const isSelected = m.id === selectedMatch.id;
             const dateStr = new Date(m.playedAt).toLocaleDateString('ko-KR', {
               month: 'short',
@@ -415,7 +503,19 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                 </div>
               </div>
             );
-          })}
+              })}
+              {remainingMatches > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleMatchesCount((c) => c + 20)}
+                  className="w-full py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-[11px] font-semibold text-slate-300 flex items-center justify-center gap-1 transition cursor-pointer"
+                >
+                  <ChevronDown className="w-3.5 h-3.5" />
+                  더보기 ({remainingMatches}판)
+                </button>
+              )}
+            </>
+          )}
         </div>
       </div>
 
