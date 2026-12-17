@@ -7,15 +7,12 @@ import {
   Trash2,
   Trophy,
   FileArchive,
-  KeyRound,
 } from 'lucide-react';
 
 interface DropZoneHeaderProps {
   matchCount: number;
   hasSample: boolean;
   isParsing: boolean;
-  hasAiKey: boolean;
-  onOpenAiSettings: () => void;
   onFilesSelected: (files: FileList | File[]) => void;
   onLoadSample: () => void;
   onExportJson: () => void;
@@ -27,8 +24,6 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
   matchCount,
   hasSample,
   isParsing,
-  hasAiKey,
-  onOpenAiSettings,
   onFilesSelected,
   onLoadSample,
   onExportJson,
@@ -128,20 +123,6 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               {hasSample ? '샘플 재로드' : '샘플 내전 8판'}
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenAiSettings}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer ${
-                hasAiKey
-                  ? 'bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 border-indigo-400/40'
-                  : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300 border-slate-700/80'
-              }`}
-              title="Gemini AI API 키 및 모델 설정"
-            >
-              <KeyRound className={`w-3.5 h-3.5 ${hasAiKey ? 'text-emerald-400' : 'text-indigo-400'}`} />
-              {hasAiKey ? 'AI 연결됨' : 'AI 설정'}
             </button>
 
             <button
