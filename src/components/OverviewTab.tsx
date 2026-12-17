@@ -293,7 +293,26 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70 text-xs">
-              {sortedPlayers.map((p, idx) => {
+              {sortedPlayers.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-10 text-center text-slate-400">
+                    <div>조건에 맞는 멤버가 없습니다.</div>
+                    {(minGames > 1 || query.trim() !== '') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMinGames(1);
+                          setQuery('');
+                        }}
+                        className="mt-2 px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] font-semibold transition cursor-pointer"
+                      >
+                        필터 초기화
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ) : (
+                sortedPlayers.map((p, idx) => {
                 const mainPos = p.favoritePositions[0]?.position ?? 'UNKNOWN';
                 const isMe = myAccountSet.has(p.playerKey);
                 return (
@@ -415,7 +434,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                     </td>
                   </tr>
                 );
-              })}
+              })
+              )}
             </tbody>
           </table>
         </div>

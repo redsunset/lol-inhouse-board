@@ -53,17 +53,25 @@ export const JsonImportModal: React.FC<JsonImportModalProps> = ({
   const [newGroupName, setNewGroupName] = useState<string>(defaultNewGroupName);
 
   useEffect(() => {
-    if (isOpen) {
-      setTargetType('existing');
-      setSelectedGroupId(
-        inhouseGroups.some((g) => g.id === defaultGroupId)
-          ? defaultGroupId
-          : (inhouseGroups[0]?.id ?? '')
-      );
-      setStrategy('overwrite');
-      setNewGroupName(defaultNewGroupName);
-    }
+    if (!isOpen) return;
+    setTargetType('existing');
+    setSelectedGroupId(
+      inhouseGroups.some((g) => g.id === defaultGroupId)
+        ? defaultGroupId
+        : (inhouseGroups[0]?.id ?? '')
+    );
+    setStrategy('overwrite');
+    setNewGroupName(defaultNewGroupName);
   }, [isOpen, defaultGroupId, defaultNewGroupName, inhouseGroups]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -99,7 +107,7 @@ export const JsonImportModal: React.FC<JsonImportModalProps> = ({
     >
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden"
+        className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -126,7 +134,7 @@ export const JsonImportModal: React.FC<JsonImportModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-4 text-xs">
+        <div className="p-5 space-y-4 text-xs overflow-y-auto">
           {/* Option 1: Existing Session */}
           <div
             onClick={() => setTargetType('existing')}

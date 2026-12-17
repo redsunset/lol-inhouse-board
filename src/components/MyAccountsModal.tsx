@@ -28,12 +28,20 @@ export const MyAccountsModal: React.FC<MyAccountsModalProps> = ({
   const [search, setSearch] = useState('');
 
   React.useEffect(() => {
-    if (isOpen) {
-      setDraft(selectedKeys);
-      setManualInput('');
-      setSearch('');
-    }
+    if (!isOpen) return;
+    setDraft(selectedKeys);
+    setManualInput('');
+    setSearch('');
   }, [isOpen, selectedKeys]);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   const draftSet = useMemo(() => new Set(draft), [draft]);
 
@@ -70,7 +78,7 @@ export const MyAccountsModal: React.FC<MyAccountsModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden"
+        className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
@@ -92,7 +100,7 @@ export const MyAccountsModal: React.FC<MyAccountsModalProps> = ({
           </button>
         </div>
 
-        <div className="p-5 space-y-4 text-xs">
+        <div className="p-5 space-y-4 text-xs overflow-y-auto">
           {/* Selected Chips */}
           <div>
             <div className="text-[11px] font-semibold text-slate-400 mb-2">

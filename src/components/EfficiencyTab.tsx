@@ -50,6 +50,19 @@ export const EfficiencyTab: React.FC<EfficiencyTabProps> = ({ summary }) => {
         </div>
       </div>
 
+      {eligiblePlayers.length === 0 ? (
+        <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-10 text-center space-y-3 text-xs text-slate-400">
+          <div>최소 {minGames}판 이상 플레이한 멤버가 없습니다.</div>
+          <button
+            type="button"
+            onClick={() => setMinGames(1)}
+            className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold transition cursor-pointer"
+          >
+            전체 멤버 보기
+          </button>
+        </div>
+      ) : (
+        <>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Gold-to-Damage Efficiency Ranking */}
         <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-5">
@@ -216,6 +229,8 @@ export const EfficiencyTab: React.FC<EfficiencyTabProps> = ({ summary }) => {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

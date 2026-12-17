@@ -123,7 +123,14 @@ export const ChampionsTab: React.FC<ChampionsTabProps> = ({ summary }) => {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/70 text-xs">
-            {sortedChampions.map((c) => (
+            {sortedChampions.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="py-10 text-center text-slate-400">
+                  검색 결과가 없습니다.
+                </td>
+              </tr>
+            ) : (
+              sortedChampions.map((c) => (
               <tr key={c.champion} className="hover:bg-slate-800/40 transition whitespace-nowrap">
                 <td className="py-3 px-4">
                   <div className="flex items-center gap-2.5">
@@ -173,7 +180,8 @@ export const ChampionsTab: React.FC<ChampionsTabProps> = ({ summary }) => {
                   )}
                 </td>
               </tr>
-            ))}
+            ))
+            )}
           </tbody>
         </table>
       </div>

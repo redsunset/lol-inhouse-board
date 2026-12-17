@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-12-17 — 5차 최종 점검 마감: 모달 ESC/스크롤 대응 & 필터 빈 상태 처리
+
+### 핵심 결론 & 설계 결정
+1. **모달 UX 마감 (`MyAccountsModal.tsx`, `JsonImportModal.tsx`)**
+   - `ESC` 키 닫기 이벤트 추가 및 작은 화면에서 모달이 잘리지 않도록 `max-h-[90vh]` + 내부 본문 스크롤 적용.
+2. **필터·검색 빈 상태(Empty State) 보강 (`OverviewTab.tsx`, `EfficiencyTab.tsx`, `ChampionsTab.tsx`)**
+   - 최소 판수 필터나 검색 결과가 0건일 때 빈 테이블 대신 안내 문구와 1클릭 필터 초기화 버튼 제공.
+3. **1~5차 정기 UI/UX 개선 완료**
+   - `tsc -b && vite build` 무오류 검증 완료, 추가 긴급 개선사항 없음.
+
+### 주요 변경 파일
+- 수정: `src/components/MyAccountsModal.tsx`, `src/components/JsonImportModal.tsx`, `src/components/OverviewTab.tsx`, `src/components/EfficiencyTab.tsx`, `src/components/ChampionsTab.tsx`
+
+---
+
 ## 2026-12-17 — 4차 UI/UX 개선: 스코어보드 포지션 정렬 · 팀 비교 요약 바 · 최소 판수 필터
 
 ### 핵심 결론 & 설계 결정
