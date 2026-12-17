@@ -49,25 +49,25 @@ export const EfficiencyTab: React.FC<EfficiencyTabProps> = ({ summary }) => {
 
               return (
                 <div key={p.playerKey} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className="w-5 font-mono text-slate-500">{idx + 1}.</span>
-                      <span className="font-semibold text-white">{p.name}</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                      <span className="w-5 font-mono text-slate-500 shrink-0">{idx + 1}.</span>
+                      <span className="font-semibold text-white whitespace-nowrap">{p.name}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 whitespace-nowrap shrink-0">
                         {POSITION_LABELS[p.favoritePositions[0]?.position ?? 'UNKNOWN']}
                       </span>
                       {isMonster && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 whitespace-nowrap shrink-0">
                           🔥 가성비 괴물
                         </span>
                       )}
                       {isGreedy && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 whitespace-nowrap shrink-0">
                           💸 먹튀 주의
                         </span>
                       )}
                     </div>
-                    <div className="font-mono text-right">
+                    <div className="font-mono text-right whitespace-nowrap shrink-0">
                       <span className="font-bold text-white">
                         {Math.round(p.avgDmgPer1kGold).toLocaleString()}
                       </span>
@@ -109,17 +109,17 @@ export const EfficiencyTab: React.FC<EfficiencyTabProps> = ({ summary }) => {
               const pct = (p.avgDeadTimeRatio / maxDeadRatio) * 100;
               return (
                 <div key={p.playerKey} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className="w-5 font-mono text-slate-500">{idx + 1}.</span>
-                      <span className="font-semibold text-white">{p.name}</span>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-5 font-mono text-slate-500 shrink-0">{idx + 1}.</span>
+                      <span className="font-semibold text-white whitespace-nowrap">{p.name}</span>
                       {idx === 0 && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 whitespace-nowrap shrink-0">
                           💀 지박령 1위
                         </span>
                       )}
                     </div>
-                    <div className="font-mono">
+                    <div className="font-mono whitespace-nowrap shrink-0">
                       <span className="font-bold text-rose-300">
                         {p.avgDeadTimeRatio.toFixed(1)}%
                       </span>

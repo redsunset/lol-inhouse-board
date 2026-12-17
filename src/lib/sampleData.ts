@@ -187,6 +187,35 @@ function seededRandom(seed: number): () => number {
   };
 }
 
+const SAMPLE_ITEMS_BY_POS: Record<Position, number[][]> = {
+  TOP: [
+    [3078, 3053, 6333, 3047, 3065, 3340],
+    [6692, 3071, 6333, 3111, 3026, 3340],
+    [3068, 3075, 3065, 3047, 3143, 3340],
+  ],
+  JUNGLE: [
+    [6692, 3071, 3053, 3111, 3026, 3364],
+    [3078, 3161, 6333, 3047, 3156, 3364],
+    [3068, 3084, 3075, 3111, 3065, 3364],
+  ],
+  MIDDLE: [
+    [6655, 3089, 3157, 3020, 3135, 3363],
+    [3040, 3157, 3089, 3020, 3165, 3363],
+    [3152, 3157, 3089, 3020, 4645, 3364],
+  ],
+  BOTTOM: [
+    [3031, 3094, 3036, 3006, 3072, 3363],
+    [6672, 3124, 3036, 3006, 3026, 3363],
+    [3508, 3031, 3036, 3006, 3072, 3363],
+  ],
+  UTILITY: [
+    [3190, 3109, 3107, 3111, 2055, 3364],
+    [3504, 3107, 3222, 3158, 2055, 3364],
+    [3050, 3190, 3075, 3009, 2055, 3364],
+  ],
+  UNKNOWN: [[3078, 3053, 6333, 3047, 3065, 3340]],
+};
+
 const POSITIONS: Position[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
 
 interface MatchBlueprint {
@@ -399,7 +428,10 @@ function createPlayerStats(
     turretsKilled: Math.floor(damageToTurrets / 3200),
     enemyMissingPings,
     totalPings: enemyMissingPings + Math.round(10 + rand() * 25),
-    items: [],
+    items:
+      SAMPLE_ITEMS_BY_POS[position][
+        Math.floor(rand() * SAMPLE_ITEMS_BY_POS[position].length)
+      ] ?? [],
   };
 }
 

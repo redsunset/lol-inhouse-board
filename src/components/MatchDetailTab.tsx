@@ -17,6 +17,7 @@ import {
   formatKda,
   POSITION_LABELS,
 } from '../lib/analytics';
+import { ChampionIcon, ItemIconRow } from './LoLAssets';
 
 interface MatchDetailTabProps {
   matches: ParsedMatch[];
@@ -137,14 +138,15 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full min-w-[1040px] text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-800/70 text-[11px] text-slate-400 bg-slate-950/30">
+              <tr className="border-b border-slate-800/70 text-[11px] text-slate-400 bg-slate-950/30 whitespace-nowrap">
                 <th className="py-2.5 px-3">플레이어 / 챔피언</th>
                 <th className="py-2.5 px-2.5">KDA</th>
                 <th className="py-2.5 px-2.5">CS / 골드</th>
                 <th className="py-2.5 px-2.5">챔피언 딜량</th>
                 <th className="py-2.5 px-2.5">1k골드당 딜 (효율)</th>
+                <th className="py-2.5 px-2.5">아이템</th>
                 <th className="py-2.5 px-2.5">시야 / 핑와</th>
                 <th className="py-2.5 px-2.5">회색화면</th>
                 <th className="py-2.5 px-3">뱃지 &amp; 판정</th>
@@ -156,31 +158,36 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                 const dmgPct = (p.damageToChampions / maxDmg) * 100;
                 const eff = m?.efficiencyRatio ?? 1;
                 return (
-                  <tr key={p.playerKey} className="hover:bg-slate-800/30 transition">
+                  <tr key={p.playerKey} className="hover:bg-slate-800/30 transition whitespace-nowrap">
                     <td className="py-2.5 px-3">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">
-                          {POSITION_LABELS[p.position]}
-                        </span>
-                        <span className="font-bold text-white">{p.name}</span>
-                        {m?.roleTag === 'MVP' && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-extrabold">
-                            MVP
-                          </span>
-                        )}
-                        {m?.roleTag === 'ACE' && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 border border-sky-400/40 font-bold">
-                            ACE
-                          </span>
-                        )}
-                        {m?.roleTag === 'CULPRIT' && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-500/40 font-bold">
-                            🕵️ 범인
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
-                        {p.champion} · Lv.{p.level} · 임팩트 {m?.impactScore ?? 50}점
+                      <div className="flex items-center gap-2.5">
+                        <ChampionIcon champion={p.champion} size="md" />
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">
+                              {POSITION_LABELS[p.position]}
+                            </span>
+                            <span className="font-bold text-white">{p.name}</span>
+                            {m?.roleTag === 'MVP' && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-extrabold">
+                                MVP
+                              </span>
+                            )}
+                            {m?.roleTag === 'ACE' && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 border border-sky-400/40 font-bold">
+                                ACE
+                              </span>
+                            )}
+                            {m?.roleTag === 'CULPRIT' && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-500/40 font-bold">
+                                🕵️ 범인
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-400 mt-0.5">
+                            {p.champion} · Lv.{p.level} · 임팩트 {m?.impactScore ?? 50}점
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td className="py-2.5 px-2.5 font-mono">
@@ -226,6 +233,9 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                         {eff.toFixed(2)}x
                       </div>
                     </td>
+                    <td className="py-2.5 px-2.5">
+                      <ItemIconRow items={p.items} />
+                    </td>
                     <td className="py-2.5 px-2.5 font-mono">
                       <div className="text-slate-200">{p.visionScore}점</div>
                       <div className="text-[11px] text-slate-400">
@@ -245,7 +255,7 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                       </div>
                     </td>
                     <td className="py-2.5 px-3">
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex items-center gap-1">
                         {(m?.badges ?? []).slice(0, 3).map((b) => (
                           <span
                             key={b.id}
@@ -371,45 +381,65 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {mvp && (
             <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-300">
-                <Trophy className="w-3.5 h-3.5" /> 경기 MVP
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-300 whitespace-nowrap">
+                <Trophy className="w-3.5 h-3.5 shrink-0" /> 경기 MVP
               </div>
-              <div className="mt-1.5 text-sm font-bold text-white truncate">{mvp.name}</div>
-              <div className="text-[11px] text-slate-400">
-                {mvp.champion} · 임팩트 {mvp.impactScore}점
+              <div className="mt-2 flex items-center gap-2.5">
+                <ChampionIcon champion={mvp.champion} size="sm" />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-white truncate">{mvp.name}</div>
+                  <div className="text-[11px] text-slate-400 truncate">
+                    {mvp.champion} · {mvp.impactScore}점
+                  </div>
+                </div>
               </div>
             </div>
           )}
           {ace && (
             <div className="rounded-xl bg-sky-500/10 border border-sky-500/30 p-3.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-300">
-                <Star className="w-3.5 h-3.5" /> 패배팀 ACE (통나무)
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-300 whitespace-nowrap">
+                <Star className="w-3.5 h-3.5 shrink-0" /> 패배팀 ACE (통나무)
               </div>
-              <div className="mt-1.5 text-sm font-bold text-white truncate">{ace.name}</div>
-              <div className="text-[11px] text-slate-400">
-                {ace.champion} · 임팩트 {ace.impactScore}점
+              <div className="mt-2 flex items-center gap-2.5">
+                <ChampionIcon champion={ace.champion} size="sm" />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-white truncate">{ace.name}</div>
+                  <div className="text-[11px] text-slate-400 truncate">
+                    {ace.champion} · {ace.impactScore}점
+                  </div>
+                </div>
               </div>
             </div>
           )}
           {culprit && (
             <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-300">
-                <ShieldAlert className="w-3.5 h-3.5" /> 오늘의 범인
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-300 whitespace-nowrap">
+                <ShieldAlert className="w-3.5 h-3.5 shrink-0" /> 오늘의 범인
               </div>
-              <div className="mt-1.5 text-sm font-bold text-white truncate">{culprit.name}</div>
-              <div className="text-[11px] text-slate-400">
-                {culprit.champion} · 임팩트 {culprit.impactScore}점
+              <div className="mt-2 flex items-center gap-2.5">
+                <ChampionIcon champion={culprit.champion} size="sm" />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-white truncate">{culprit.name}</div>
+                  <div className="text-[11px] text-slate-400 truncate">
+                    {culprit.champion} · {culprit.impactScore}점
+                  </div>
+                </div>
               </div>
             </div>
           )}
           {effKing && (
             <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
-                <Flame className="w-3.5 h-3.5" /> 가성비 1위
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300 whitespace-nowrap">
+                <Flame className="w-3.5 h-3.5 shrink-0" /> 가성비 1위
               </div>
-              <div className="mt-1.5 text-sm font-bold text-white truncate">{effKing.name}</div>
-              <div className="text-[11px] text-slate-400">
-                1k골드당 {Math.round(effKing.dmgPer1kGold).toLocaleString()}딜 ({effKing.efficiencyRatio.toFixed(2)}x)
+              <div className="mt-2 flex items-center gap-2.5">
+                <ChampionIcon champion={effKing.champion} size="sm" />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-white truncate">{effKing.name}</div>
+                  <div className="text-[11px] text-slate-400 truncate">
+                    {Math.round(effKing.dmgPer1kGold).toLocaleString()}/1kG ({effKing.efficiencyRatio.toFixed(2)}x)
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -421,26 +451,29 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
             <Swords className="w-4 h-4 text-amber-400" />
             <h3 className="text-sm font-bold text-white">맞라이너 1:1 성적표 (라인 차이)</h3>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-2 overflow-x-auto">
             {matchups.map((lu) => (
               <div
                 key={lu.position}
-                className="grid grid-cols-12 items-center gap-2 rounded-xl bg-slate-950/60 border border-slate-800/80 px-3 py-2 text-xs"
+                className="min-w-[540px] grid grid-cols-12 items-center gap-2 rounded-xl bg-slate-950/60 border border-slate-800/80 px-3 py-2 text-xs"
               >
                 {/* Blue side */}
                 <div className="col-span-5 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-sky-300 truncate">{lu.blue.name}</span>
-                      {lu.winner === 'blue' && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold shrink-0">
-                          우세
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {lu.blue.champion} · {lu.blue.kills}/{lu.blue.deaths}/{lu.blue.assists} ·{' '}
-                      {Math.round(lu.blueMetrics.dmgPer1kGold)}/1kG
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ChampionIcon champion={lu.blue.champion} size="sm" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-sky-300 truncate">{lu.blue.name}</span>
+                        {lu.winner === 'blue' && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold shrink-0 whitespace-nowrap">
+                            우세
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-500 whitespace-nowrap">
+                        {lu.blue.kills}/{lu.blue.deaths}/{lu.blue.assists} ·{' '}
+                        {Math.round(lu.blueMetrics.dmgPer1kGold)}/1kG
+                      </div>
                     </div>
                   </div>
                   <div className="font-mono font-bold text-sky-300 shrink-0">
@@ -449,7 +482,7 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                 </div>
 
                 {/* Center Position + Diff */}
-                <div className="col-span-2 text-center">
+                <div className="col-span-2 text-center whitespace-nowrap">
                   <div className="text-[11px] font-bold text-amber-300">
                     {POSITION_LABELS[lu.position]}
                   </div>
@@ -460,18 +493,21 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
 
                 {/* Red side */}
                 <div className="col-span-5 flex items-center justify-between gap-2 flex-row-reverse text-right">
-                  <div className="min-w-0">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {lu.winner === 'red' && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold shrink-0">
-                          우세
-                        </span>
-                      )}
-                      <span className="font-bold text-rose-300 truncate">{lu.red.name}</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {lu.red.champion} · {lu.red.kills}/{lu.red.deaths}/{lu.red.assists} ·{' '}
-                      {Math.round(lu.redMetrics.dmgPer1kGold)}/1kG
+                  <div className="flex items-center flex-row-reverse gap-2 min-w-0">
+                    <ChampionIcon champion={lu.red.champion} size="sm" />
+                    <div className="min-w-0">
+                      <div className="flex items-center justify-end gap-1.5">
+                        {lu.winner === 'red' && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold shrink-0 whitespace-nowrap">
+                            우세
+                          </span>
+                        )}
+                        <span className="font-bold text-rose-300 truncate">{lu.red.name}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 whitespace-nowrap">
+                        {lu.red.kills}/{lu.red.deaths}/{lu.red.assists} ·{' '}
+                        {Math.round(lu.redMetrics.dmgPer1kGold)}/1kG
+                      </div>
                     </div>
                   </div>
                   <div className="font-mono font-bold text-rose-300 shrink-0">

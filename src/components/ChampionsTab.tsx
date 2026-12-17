@@ -1,6 +1,7 @@
 import React from 'react';
 import { Award } from 'lucide-react';
 import type { InhouseSummary } from '../lib/analytics';
+import { ChampionIcon } from './LoLAssets';
 
 interface ChampionsTabProps {
   summary: InhouseSummary;
@@ -22,9 +23,9 @@ export const ChampionsTab: React.FC<ChampionsTabProps> = ({ summary }) => {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <table className="w-full min-w-[760px] text-left border-collapse">
           <thead>
-            <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
               <th className="py-3 px-4">챔피언</th>
               <th className="py-3 px-3">픽 수</th>
               <th className="py-3 px-3">승률</th>
@@ -36,8 +37,13 @@ export const ChampionsTab: React.FC<ChampionsTabProps> = ({ summary }) => {
           </thead>
           <tbody className="divide-y divide-slate-800/70 text-xs">
             {summary.champions.map((c) => (
-              <tr key={c.champion} className="hover:bg-slate-800/40 transition">
-                <td className="py-3 px-4 font-bold text-white">{c.champion}</td>
+              <tr key={c.champion} className="hover:bg-slate-800/40 transition whitespace-nowrap">
+                <td className="py-3 px-4">
+                  <div className="flex items-center gap-2.5">
+                    <ChampionIcon champion={c.champion} size="sm" />
+                    <span className="font-bold text-white">{c.champion}</span>
+                  </div>
+                </td>
                 <td className="py-3 px-3 font-mono text-slate-300">
                   {c.games}판 ({((c.games / (summary.totalMatches * 2)) * 100).toFixed(0)}%)
                 </td>

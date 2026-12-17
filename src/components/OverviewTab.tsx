@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { InhouseSummary } from '../lib/analytics';
 import { formatDuration, POSITION_LABELS } from '../lib/analytics';
+import { ChampionIcon } from './LoLAssets';
 
 interface OverviewTabProps {
   summary: InhouseSummary;
@@ -205,9 +206,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ summary, onSelectPlaye
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full min-w-[920px] text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
                 <th className="py-3 px-4 w-12 text-center">#</th>
                 <th className="py-3 px-3">플레이어 / 주 라인</th>
                 <th
@@ -293,18 +294,23 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ summary, onSelectPlaye
                         <span className="text-slate-500">{idx + 1}</span>
                       )}
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="py-3 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-white">{p.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
                           {POSITION_LABELS[mainPos]}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        모스트: {p.topChampions.slice(0, 3).map((c) => c.champion).join(', ')}
+                      <div className="flex items-center gap-1.5 mt-1">
+                        {p.topChampions.slice(0, 3).map((c) => (
+                          <ChampionIcon key={c.champion} champion={c.champion} size="xs" />
+                        ))}
+                        <span className="text-[11px] text-slate-500">
+                          {p.topChampions.slice(0, 3).map((c) => c.champion).join(', ')}
+                        </span>
                       </div>
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="py-3 px-3 whitespace-nowrap">
                       <div className="font-mono font-bold text-amber-300">{p.elo}</div>
                       <div
                         className={`text-[10px] font-mono ${
@@ -314,7 +320,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ summary, onSelectPlaye
                         {p.eloDeltaLast >= 0 ? `+${p.eloDeltaLast}` : p.eloDeltaLast}
                       </div>
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="py-3 px-3 whitespace-nowrap">
                       <div
                         className={`font-bold ${
                           p.winRate >= 60
@@ -330,7 +336,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ summary, onSelectPlaye
                         {p.wins}승 {p.losses}패 ({p.games}판)
                       </div>
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="py-3 px-3 whitespace-nowrap">
                       <div className="font-mono font-semibold text-slate-100">
                         {p.kda.toFixed(2)}
                       </div>
@@ -338,13 +344,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ summary, onSelectPlaye
                         {p.avgKills.toFixed(1)}/{p.avgDeaths.toFixed(1)}/{p.avgAssists.toFixed(1)}
                       </div>
                     </td>
-                    <td className="py-3 px-3 font-mono font-semibold text-slate-100">
+                    <td className="py-3 px-3 font-mono font-semibold text-slate-100 whitespace-nowrap">
                       {Math.round(p.avgDmgPer1kGold).toLocaleString()}
                     </td>
-                    <td className={`py-3 px-3 font-mono font-bold ${effColor}`}>
+                    <td className={`py-3 px-3 font-mono font-bold whitespace-nowrap ${effColor}`}>
                       {p.avgEfficiencyRatio.toFixed(2)}x
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="py-3 px-3 whitespace-nowrap">
                       <span
                         className={`font-mono font-semibold ${
                           p.avgDeadTimeRatio >= 16 ? 'text-rose-400' : 'text-slate-300'
@@ -353,7 +359,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ summary, onSelectPlaye
                         {p.avgDeadTimeRatio.toFixed(1)}%
                       </span>
                     </td>
-                    <td className="py-3 px-3 text-center">
+                    <td className="py-3 px-3 text-center whitespace-nowrap">
                       <span className="inline-flex items-center gap-1.5 font-mono">
                         <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">
                           🏆 {p.mvpCount}
@@ -363,7 +369,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ summary, onSelectPlaye
                         </span>
                       </span>
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-4 whitespace-nowrap">
                       <div className="flex items-center gap-1">
                         {p.recentResults.map((w, i) => (
                           <span
