@@ -17,9 +17,13 @@ import {
   formatKda,
   POSITION_LABELS,
 } from '../lib/analytics';
+import type { AiSettings } from '../lib/geminiClient';
+import { AiReviewPanel } from './AiReviewPanel';
 
 interface MatchDetailTabProps {
   matches: ParsedMatch[];
+  aiSettings: AiSettings;
+  onOpenAiSettings: () => void;
   onDeleteMatch: (id: string) => void;
 }
 
@@ -50,6 +54,8 @@ function buildAiReviewPrompt(
 
 export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
   matches,
+  aiSettings,
+  onOpenAiSettings,
   onDeleteMatch,
 }) => {
   const [selectedId, setSelectedId] = useState<string>(matches[0]?.id ?? '');
@@ -414,6 +420,14 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
             </div>
           )}
         </div>
+
+        {/* AI Match Review Panel */}
+        <AiReviewPanel
+          match={selectedMatch}
+          metrics={metrics}
+          aiSettings={aiSettings}
+          onOpenSettings={onOpenAiSettings}
+        />
 
         {/* Lane Matchup 1:1 Comparison */}
         <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4">

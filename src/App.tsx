@@ -21,7 +21,9 @@ import {
 } from './lib/storage';
 import { generateSampleInhouseMatches } from './lib/sampleData';
 import { aggregateInhouseStats } from './lib/analytics';
+import { loadAiSettings, saveAiSettings, type AiSettings } from './lib/geminiClient';
 import { DropZoneHeader } from './components/DropZoneHeader';
+import { AiSettingsModal } from './components/AiSettingsModal';
 import { OverviewTab } from './components/OverviewTab';
 import { EfficiencyTab } from './components/EfficiencyTab';
 import { SynergyTab } from './components/SynergyTab';
@@ -42,6 +44,19 @@ export const App: React.FC = () => {
   const [isParsing, setIsParsing] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [aiSettings, setAiSettings] = useState<AiSettings>(() => loadAiSettings());
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
+
+  const handleSaveAiSettings = (next: AiSettings) => {
+    setAiSettings(next);
+    saveAiSettings(next);
+    showToast(
+      'success',
+      next.apiKey
+        ? `Gemini AI 설정을 저장했습니다. (${next.model})`
+        : 'Gemini API 키를 삭제했습니다.'
+    );
+  };
 
   const showToast = (type: 'success' | 'error', message: string) => {
     setToast({ type, message });
@@ -178,11 +193,20 @@ export const App: React.FC = () => {
         matchCount={matches.length}
         hasSample={hasSample}
         isParsing={isParsing}
+        hasAiKey={Boolean(aiSettings.apiKey.trim())}
+        onOpenAiSettings={() => setIsAiModalOpen(true)}
         onFilesSelected={handleFilesSelected}
         onLoadSample={handleLoadSample}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onClearAll={handleClearAll}
+      />
+
+      <AiSettingsModal
+        isOpen={isAiModalOpen}
+        settings={aiSettings}
+        onSave={handleSaveAiSettings}
+        onClose={() => setIsAiModalOpen(false)}
       />
 
       {/* Toast Notification */}
@@ -299,7 +323,12 @@ export const App: React.FC = () => {
             )}
             {activeTab === 'champions' && <ChampionsTab summary={summary} />}
             {activeTab === 'matches' && (
-              <MatchDetailTab matches={matches} onDeleteMatch={handleDeleteMatch} />
+              <MatchDetailTab
+                matches={matches}
+                aiSettings={aiSettings}
+                onOpenAiSettings={() => setIsAiModalOpen(true)}
+                onDeleteMatch={handleDeleteMatch}
+              />
             )}
           </div>
         )}
