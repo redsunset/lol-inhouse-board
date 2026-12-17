@@ -113,28 +113,29 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
   };
 
   return (
-    <header className="border-b border-slate-800/80 bg-[#0b1120]/90 backdrop-blur sticky top-0 z-30">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Brand */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
-              <Trophy className="w-5 h-5 text-slate-950" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold tracking-tight text-white">
-                  ROFL 내전 보드
-                </h1>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                  100% 브라우저 로컬 분석
-                </span>
+    <>
+      <header className="border-b border-slate-800/80 bg-[#0b1120]/92 backdrop-blur sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Brand */}
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+                <Trophy className="w-4 h-4 text-slate-950" />
               </div>
-              <p className="text-xs text-slate-400">
-                사설 내전 리플레이(.rofl) 리그 랭킹 · 듀오/천적 · 골드 가성비 &amp; 범인 찾기
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap">
+                    ROFL 내전 보드
+                  </h1>
+                  <span className="hidden sm:inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">
+                    100% 브라우저 로컬 분석
+                  </span>
+                </div>
+                <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+                  사설 내전 리플레이(.rofl) 리그 랭킹 · 듀오/천적 · 1k골드당 딜 &amp; 범인 찾기
+                </p>
+              </div>
             </div>
-          </div>
 
           {/* Actions */}
           <div className="flex flex-wrap items-center gap-2">
@@ -243,12 +244,17 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
                 </button>
               </>
             )}
+            </div>
           </div>
         </div>
+      </header>
 
-        {/* Sample Session Banner */}
-        {isSampleSession && (
-          <div className="mt-3 rounded-xl bg-purple-500/15 border border-purple-400/35 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      {/* Non-sticky Workspace Bar: Sample Banner + Mode Switcher + Drop Zone + Inhouse Sessions */}
+      <div className="border-b border-slate-800/70 bg-[#0b1120]/60">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 space-y-2.5">
+          {/* Sample Session Banner */}
+          {isSampleSession && (
+            <div className="rounded-xl bg-purple-500/15 border border-purple-400/35 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2 text-purple-200">
               <Sparkles className="w-4 h-4 text-purple-300 shrink-0" />
               <span>
@@ -268,7 +274,7 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
         )}
 
         {/* Mode Switcher (내전 칸 vs 개인 칸) + Compact Drop Strip */}
-        <div className="mt-3 flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
           <div className="inline-flex rounded-xl bg-slate-950/90 border border-slate-800 p-1 shrink-0">
             <button
               type="button"
@@ -343,7 +349,7 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
 
         {/* Inhouse Session Switcher (내전 그룹 1, 2, ... +) */}
         {mode === 'inhouse' && (
-          <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 shrink-0 mr-1">
               <Layers className="w-3.5 h-3.5" />
               내전 세션
@@ -458,7 +464,8 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
             </button>
           </div>
         )}
+        </div>
       </div>
-    </header>
+    </>
   );
 };

@@ -11,6 +11,11 @@
   button {
     white-space: nowrap;
   }
+
+  .font-mono,
+  table td {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Custom subtle scrollbars */

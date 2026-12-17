@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-17 — 1차 UI/UX 개선: Sticky 헤더 분리, 상성 탭 세션 전환 버그 수정, 숫자 정렬 통일
+
+### 핵심 결론 & 설계 결정
+1. **Sticky 헤더 슬림화 (`DropZoneHeader.tsx`)**
+   - 상단 브랜드·액션 바만 `sticky top-0`으로 유지하고, 샘플 배너·모드 스위처·드롭존·내전 세션 바는 일반 스크롤 영역으로 분리해 스크롤 시 세로 가시 영역 대폭 확보.
+2. **상성 조회기 세션 전환 버그 및 오버플로우 수정 (`SynergyTab.tsx`)**
+   - 세션 전환 시 이전 세션의 `selectedKey`가 남아 빈 화면이 되던 버그를 현재 세션 첫 플레이어로 자동 복구되도록 수정.
+   - 황금/재앙 듀오·천적 카드에 `min-w-0` + `truncate` 및 `shrink-0` 적용해 긴 닉네임 레이아웃 깨짐 방지.
+3. **숫자 열 정렬 통일 (`index.css`, `PersonalTab.tsx`)**
+   - `.font-mono`, `table td`에 `tabular-nums` 전역 적용 + 모바일 통합 전적 카드 하단 영역 구분선/정렬 보강.
+
+### 주요 변경 파일
+- 수정: `src/components/DropZoneHeader.tsx`, `src/components/SynergyTab.tsx`, `src/components/PersonalTab.tsx`, `src/index.css`
+
+---
+
 ## 2026-12-17 — 세부 룬 팝오버, 빈 스펠 슬롯 숨김 & 기존 경기 재업로드 자동 보강
 
 ### 핵심 결론 & 설계 결정

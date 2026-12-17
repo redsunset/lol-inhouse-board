@@ -464,8 +464,8 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 text-xs shrink-0">
-                      <div className="font-mono whitespace-nowrap w-[124px] shrink-0">
+                    <div className="w-full sm:w-auto flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-3 sm:gap-4 text-xs shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/60">
+                      <div className="font-mono whitespace-nowrap sm:w-[124px] shrink-0">
                         <div className="font-bold text-white">
                           {me.kills} / <span className="text-rose-400">{me.deaths}</span> / {me.assists}
                         </div>
@@ -474,7 +474,7 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
                         </div>
                       </div>
 
-                      <div className="font-mono whitespace-nowrap w-[104px] shrink-0">
+                      <div className="font-mono whitespace-nowrap sm:w-[104px] shrink-0">
                         <div className="font-bold text-emerald-300">
                           {Math.round(metrics.dmgPer1kGold).toLocaleString()}/1kG
                         </div>

@@ -19,10 +19,14 @@ export const SynergyTab: React.FC<SynergyTabProps> = ({
   );
 
   React.useEffect(() => {
-    if (initialPlayerKey) {
+    if (initialPlayerKey && summary.players.some((p) => p.playerKey === initialPlayerKey)) {
       setSelectedKey(initialPlayerKey);
+      return;
     }
-  }, [initialPlayerKey]);
+    if (!summary.players.some((p) => p.playerKey === selectedKey)) {
+      setSelectedKey(summary.players[0]?.playerKey || '');
+    }
+  }, [initialPlayerKey, summary.players, selectedKey]);
 
   // 선택된 멤버의 개인별 파트너/천적 분석
   const personalRelations = useMemo(() => {
@@ -86,18 +90,18 @@ export const SynergyTab: React.FC<SynergyTabProps> = ({
               {summary.bestDuos.map((d) => (
                 <div
                   key={`${d.playerAKey}-${d.playerBKey}`}
-                  className="rounded-xl bg-slate-950/70 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between text-xs"
+                  className="rounded-xl bg-slate-950/70 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
                 >
-                  <div>
-                    <div className="font-semibold text-white">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-white truncate">
                       {d.playerAName}{' '}
                       <span className="text-emerald-400 font-normal">&amp;</span> {d.playerBName}
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-slate-500 font-mono">
                       {d.wins}승 {d.games - d.wins}패 ({d.games}판)
                     </div>
                   </div>
-                  <span className="font-mono font-bold text-emerald-400">
+                  <span className="font-mono font-bold text-emerald-400 shrink-0">
                     {d.winRate.toFixed(0)}%
                   </span>
                 </div>
@@ -119,18 +123,18 @@ export const SynergyTab: React.FC<SynergyTabProps> = ({
               {summary.worstDuos.map((d) => (
                 <div
                   key={`${d.playerAKey}-${d.playerBKey}`}
-                  className="rounded-xl bg-slate-950/70 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between text-xs"
+                  className="rounded-xl bg-slate-950/70 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
                 >
-                  <div>
-                    <div className="font-semibold text-white">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-white truncate">
                       {d.playerAName}{' '}
                       <span className="text-rose-400 font-normal">&amp;</span> {d.playerBName}
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-slate-500 font-mono">
                       {d.wins}승 {d.games - d.wins}패 ({d.games}판)
                     </div>
                   </div>
-                  <span className="font-mono font-bold text-rose-400">
+                  <span className="font-mono font-bold text-rose-400 shrink-0">
                     {d.winRate.toFixed(0)}%
                   </span>
                 </div>
@@ -152,19 +156,19 @@ export const SynergyTab: React.FC<SynergyTabProps> = ({
               {summary.nemesisPairs.slice(0, 6).map((n) => (
                 <div
                   key={`${n.playerAKey}>>${n.playerBKey}`}
-                  className="rounded-xl bg-slate-950/70 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between text-xs"
+                  className="rounded-xl bg-slate-950/70 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
                 >
-                  <div>
-                    <div className="font-semibold text-white">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-white truncate">
                       <span className="text-amber-300">{n.playerAName}</span>
                       <span className="text-slate-500 mx-1.5">▶</span>
                       <span className="text-slate-300">{n.playerBName}</span>
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-slate-500 font-mono">
                       상대 전적 {n.wins}승 {n.games - n.wins}패 ({n.games}판)
                     </div>
                   </div>
-                  <span className="font-mono font-bold text-amber-300">
+                  <span className="font-mono font-bold text-amber-300 shrink-0">
                     {n.winRate.toFixed(0)}%
                   </span>
                 </div>
@@ -210,10 +214,10 @@ export const SynergyTab: React.FC<SynergyTabProps> = ({
                 {personalRelations.allies.map((a) => (
                   <div
                     key={a.key}
-                    className="flex items-center justify-between rounded-lg bg-slate-950/60 border border-slate-800/80 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/60 border border-slate-800/80 px-3 py-2 text-xs"
                   >
-                    <span className="font-medium text-slate-200">{a.name}</span>
-                    <div className="flex items-center gap-3 font-mono">
+                    <span className="font-medium text-slate-200 truncate">{a.name}</span>
+                    <div className="flex items-center gap-3 font-mono shrink-0">
                       <span className="text-slate-500">
                         {a.wins}승 {a.games - a.wins}패
                       </span>
@@ -242,10 +246,10 @@ export const SynergyTab: React.FC<SynergyTabProps> = ({
                 {personalRelations.enemies.map((e) => (
                   <div
                     key={e.key}
-                    className="flex items-center justify-between rounded-lg bg-slate-950/60 border border-slate-800/80 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/60 border border-slate-800/80 px-3 py-2 text-xs"
                   >
-                    <span className="font-medium text-slate-200">{e.name}</span>
-                    <div className="flex items-center gap-3 font-mono">
+                    <span className="font-medium text-slate-200 truncate">{e.name}</span>
+                    <div className="flex items-center gap-3 font-mono shrink-0">
                       <span className="text-slate-500">
                         {e.wins}승 {e.games - e.wins}패
                       </span>
