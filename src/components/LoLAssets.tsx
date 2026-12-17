@@ -2,14 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   getChampionIconUrl,
+  getChampionKoreanName,
   getItemIconUrl,
+  getItemTooltip,
   getRuneIconUrl,
   getStatPerkMeta,
   getSummonerSpellIconUrl,
   getSummonerSpellMeta,
   getTrinketName,
   KNOWN_TRINKET_IDS,
+  useChampionNameMap,
   useDDragonVersion,
+  useItemMap,
   useRuneMap,
 } from '../lib/ddragon';
 
@@ -32,13 +36,15 @@ export const ChampionIcon: React.FC<ChampionIconProps> = ({
   className = '',
 }) => {
   const version = useDDragonVersion();
+  const champMap = useChampionNameMap();
   const [failed, setFailed] = useState(false);
   const sizeCls = SIZE_CLASSES[size];
+  const displayName = getChampionKoreanName(champion, champMap);
 
   if (failed || !champion || champion === 'Unknown') {
     return (
       <div
-        title={champion}
+        title={displayName}
         className={`${sizeCls} rounded-lg bg-slate-800 border border-slate-700 text-slate-300 font-bold flex items-center justify-center shrink-0 select-none ${className}`}
       >
         {champion.slice(0, 2).toUpperCase()}
@@ -49,8 +55,8 @@ export const ChampionIcon: React.FC<ChampionIconProps> = ({
   return (
     <img
       src={getChampionIconUrl(champion, version)}
-      alt={champion}
-      title={champion}
+      alt={displayName}
+      title={displayName}
       loading="lazy"
       onError={() => setFailed(true)}
       className={`${sizeCls} rounded-lg object-cover border border-slate-700/80 bg-slate-900 shrink-0 ${className}`}
@@ -396,6 +402,7 @@ interface ItemIconRowProps {
  */
 export const ItemIconRow: React.FC<ItemIconRowProps> = ({ items, trinket }) => {
   const version = useDDragonVersion();
+  const itemMap = useItemMap();
 
   // 이전 저장 데이터(trinket 필드 분리 전) 호환: items 안에 장신구 ID가 섞여 있으면 자동 분리
   let resolvedTrinket = trinket;
@@ -415,7 +422,12 @@ export const ItemIconRow: React.FC<ItemIconRowProps> = ({ items, trinket }) => {
     <div className="flex items-center gap-0.5 shrink-0">
       {slots.map((itemId, idx) =>
         itemId > 0 ? (
-          <ItemIcon key={`slot-${idx}-${itemId}`} itemId={itemId} version={version} />
+          <ItemIcon
+            key={`slot-${idx}-${itemId}`}
+            itemId={itemId}
+            version={version}
+            tooltip={getItemTooltip(itemId, itemMap)}
+          />
         ) : (
           <div
             key={`empty-${idx}`}
@@ -430,7 +442,7 @@ export const ItemIconRow: React.FC<ItemIconRowProps> = ({ items, trinket }) => {
           itemId={wardId}
           version={version}
           roundedFull
-          tooltip={`와드: ${getTrinketName(wardId)}`}
+          tooltip={`와드: ${itemMap[wardId]?.name ?? getTrinketName(wardId)}`}
         />
       ) : (
         <div

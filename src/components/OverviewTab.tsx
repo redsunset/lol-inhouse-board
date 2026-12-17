@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { InhouseSummary } from '../lib/analytics';
 import { formatDuration, POSITION_LABELS } from '../lib/analytics';
+import { getChampionKoreanName, useChampionNameMap } from '../lib/ddragon';
 import { ChampionIcon } from './LoLAssets';
 
 interface OverviewTabProps {
@@ -37,6 +38,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const [sortBy, setSortBy] = useState<SortField>('elo');
   const [sortDesc, setSortDesc] = useState(true);
   const [query, setQuery] = useState('');
+  const champMap = useChampionNameMap();
 
   const handleSort = (field: SortField) => {
     if (sortBy === field) {
@@ -49,14 +51,20 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
   const sortedPlayers = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = summary.players.filter((p) =>
-      q ? p.name.toLowerCase().includes(q) : true
-    );
+    const list = summary.players.filter((p) => {
+      if (!q) return true;
+      if (p.name.toLowerCase().includes(q)) return true;
+      return p.topChampions.some(
+        (c) =>
+          c.champion.toLowerCase().includes(q) ||
+          getChampionKoreanName(c.champion, champMap).toLowerCase().includes(q)
+      );
+    });
     return list.sort((a, b) => {
       const diff = a[sortBy] - b[sortBy];
       return sortDesc ? -diff : diff;
     });
-  }, [summary.players, sortBy, sortDesc, query]);
+  }, [summary.players, sortBy, sortDesc, query, champMap]);
 
   const topElo = summary.players[0];
   const topEff = summary.efficiencyLeaders[0];
@@ -203,7 +211,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="멤버 검색..."
+              placeholder="멤버 / 챔피언 검색..."
               className="pl-8 pr-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
             />
           </div>
@@ -306,7 +314,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                           <ChampionIcon key={c.champion} champion={c.champion} size="xs" />
                         ))}
                         <span className="text-[11px] text-slate-500">
-                          {p.topChampions.slice(0, 3).map((c) => c.champion).join(', ')}
+                          {p.topChampions
+                            .slice(0, 3)
+                            .map((c) => getChampionKoreanName(c.champion, champMap))
+                            .join(', ')}
                         </span>
                       </div>
                     </td>

@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-12-17 — 2차 UI/UX 개선: Data Dragon `ko_KR` 챔피언 한글명 & 아이템 한글 툴팁
+
+### 핵심 결론 & 설계 결정
+1. **Data Dragon `ko_KR` 정적 데이터 캐싱 (`ddragon.ts`)**
+   - `champion.json` / `item.json`을 세션당 1회 조회·`sessionStorage` 캐싱해 영문 내부명(`MonkeyKing`, `KSante`, `Item #3078`) 대신 한글 챔피언명과 한글 아이템명·가격(`삼위일체 (3,333G)`) 표시.
+2. **전역 탭 한글명 적용 및 검색 확장**
+   - `LoLAssets.tsx`, `OverviewTab.tsx`, `ChampionsTab.tsx`, `MatchDetailTab.tsx`, `PersonalTab.tsx` 전체에 챔피언 한글명 적용.
+   - `OverviewTab` 멤버 검색창에서 플레이어명뿐 아니라 주력 챔피언 한글명·영문명으로도 필터링 가능하도록 확장.
+
+### 주요 변경 파일
+- 수정: `src/lib/ddragon.ts`, `src/components/LoLAssets.tsx`, `src/components/OverviewTab.tsx`, `src/components/ChampionsTab.tsx`, `src/components/MatchDetailTab.tsx`, `src/components/PersonalTab.tsx`
+
+---
+
 ## 2026-12-17 — 1차 UI/UX 개선: Sticky 헤더 분리, 상성 탭 세션 전환 버그 수정, 숫자 정렬 통일
 
 ### 핵심 결론 & 설계 결정

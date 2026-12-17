@@ -1,6 +1,7 @@
 import React from 'react';
 import { Award } from 'lucide-react';
 import type { InhouseSummary } from '../lib/analytics';
+import { getChampionKoreanName, useChampionNameMap } from '../lib/ddragon';
 import { ChampionIcon } from './LoLAssets';
 
 interface ChampionsTabProps {
@@ -8,6 +9,7 @@ interface ChampionsTabProps {
 }
 
 export const ChampionsTab: React.FC<ChampionsTabProps> = ({ summary }) => {
+  const champMap = useChampionNameMap();
   return (
     <div className="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden">
       <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
@@ -38,12 +40,14 @@ export const ChampionsTab: React.FC<ChampionsTabProps> = ({ summary }) => {
           <tbody className="divide-y divide-slate-800/70 text-xs">
             {summary.champions.map((c) => (
               <tr key={c.champion} className="hover:bg-slate-800/40 transition whitespace-nowrap">
-                <td className="py-3 px-4">
-                  <div className="flex items-center gap-2.5">
-                    <ChampionIcon champion={c.champion} size="sm" />
-                    <span className="font-bold text-white">{c.champion}</span>
-                  </div>
-                </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <ChampionIcon champion={c.champion} size="sm" />
+                          <span className="font-bold text-white">
+                            {getChampionKoreanName(c.champion, champMap)}
+                          </span>
+                        </div>
+                      </td>
                 <td className="py-3 px-3 font-mono text-slate-300">
                   {c.games}판 ({((c.games / (summary.totalMatches * 2)) * 100).toFixed(0)}%)
                 </td>

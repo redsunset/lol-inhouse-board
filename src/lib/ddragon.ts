@@ -283,3 +283,177 @@ export function getStatPerkMeta(statPerkId?: number): RuneMeta | null {
   if (!statPerkId || statPerkId <= 0) return null;
   return STAT_PERK_MAP[statPerkId] ?? null;
 }
+
+/* ── Korean Champion Name Map (Data Dragon ko_KR champion.json) ── */
+
+const CHAMP_CACHE_KEY = 'rofl-ddragon-champions-ko';
+let cachedChampionMap: Record<string, string> | null = null;
+let champFetchPromise: Promise<Record<string, string>> | null = null;
+
+interface RawChampionJson {
+  data?: Record<string, { id: string; name: string }>;
+}
+
+export async function getChampionNameMap(version?: string): Promise<Record<string, string>> {
+  if (cachedChampionMap) return cachedChampionMap;
+
+  try {
+    const saved = sessionStorage.getItem(CHAMP_CACHE_KEY);
+    if (saved) {
+      cachedChampionMap = JSON.parse(saved) as Record<string, string>;
+      return cachedChampionMap;
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  if (!champFetchPromise) {
+    champFetchPromise = (async () => {
+      const ver = version || (await getDDragonVersion());
+      try {
+        const res = await fetch(
+          `https://ddragon.leagueoflegends.com/cdn/${ver}/data/ko_KR/champion.json`
+        );
+        if (!res.ok) throw new Error('champion.json fetch failed');
+        const json = (await res.json()) as RawChampionJson;
+        const map: Record<string, string> = {};
+        for (const entry of Object.values(json.data ?? {})) {
+          if (entry?.id && entry?.name) {
+            map[entry.id] = entry.name;
+            map[entry.id.toLowerCase()] = entry.name;
+          }
+        }
+        cachedChampionMap = map;
+        try {
+          sessionStorage.setItem(CHAMP_CACHE_KEY, JSON.stringify(map));
+        } catch {
+          // ignore quota error
+        }
+        return map;
+      } catch {
+        cachedChampionMap = {};
+        return {};
+      }
+    })();
+  }
+
+  return champFetchPromise;
+}
+
+export function useChampionNameMap(): Record<string, string> {
+  const version = useDDragonVersion();
+  const [map, setMap] = useState<Record<string, string>>(cachedChampionMap || {});
+
+  useEffect(() => {
+    let mounted = true;
+    getChampionNameMap(version).then((loaded) => {
+      if (mounted) setMap(loaded);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [version]);
+
+  return map;
+}
+
+export function getChampionKoreanName(
+  rawChampion: string,
+  champMap: Record<string, string>
+): string {
+  if (!rawChampion) return '';
+  const key = normalizeChampionImageKey(rawChampion);
+  return champMap[key] || champMap[key.toLowerCase()] || rawChampion;
+}
+
+/* ── Korean Item Metadata Map (Data Dragon ko_KR item.json) ── */
+
+export interface ItemMeta {
+  name: string;
+  gold: number;
+}
+
+const ITEM_CACHE_KEY = 'rofl-ddragon-items-ko';
+let cachedItemMap: Record<number, ItemMeta> | null = null;
+let itemFetchPromise: Promise<Record<number, ItemMeta>> | null = null;
+
+interface RawItemJson {
+  data?: Record<string, { name?: string; gold?: { total?: number } }>;
+}
+
+export async function getItemMap(version?: string): Promise<Record<number, ItemMeta>> {
+  if (cachedItemMap) return cachedItemMap;
+
+  try {
+    const saved = sessionStorage.getItem(ITEM_CACHE_KEY);
+    if (saved) {
+      cachedItemMap = JSON.parse(saved) as Record<number, ItemMeta>;
+      return cachedItemMap;
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  if (!itemFetchPromise) {
+    itemFetchPromise = (async () => {
+      const ver = version || (await getDDragonVersion());
+      try {
+        const res = await fetch(
+          `https://ddragon.leagueoflegends.com/cdn/${ver}/data/ko_KR/item.json`
+        );
+        if (!res.ok) throw new Error('item.json fetch failed');
+        const json = (await res.json()) as RawItemJson;
+        const map: Record<number, ItemMeta> = {};
+        for (const [idStr, entry] of Object.entries(json.data ?? {})) {
+          const id = Number(idStr);
+          if (Number.isFinite(id) && id > 0 && entry?.name) {
+            map[id] = {
+              name: entry.name,
+              gold: typeof entry.gold?.total === 'number' ? entry.gold.total : 0,
+            };
+          }
+        }
+        cachedItemMap = map;
+        try {
+          sessionStorage.setItem(ITEM_CACHE_KEY, JSON.stringify(map));
+        } catch {
+          // ignore quota error
+        }
+        return map;
+      } catch {
+        cachedItemMap = {};
+        return {};
+      }
+    })();
+  }
+
+  return itemFetchPromise;
+}
+
+export function useItemMap(): Record<number, ItemMeta> {
+  const version = useDDragonVersion();
+  const [map, setMap] = useState<Record<number, ItemMeta>>(cachedItemMap || {});
+
+  useEffect(() => {
+    let mounted = true;
+    getItemMap(version).then((loaded) => {
+      if (mounted) setMap(loaded);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [version]);
+
+  return map;
+}
+
+export function getItemTooltip(itemId: number, itemMap: Record<number, ItemMeta>): string {
+  const meta = itemMap[itemId];
+  if (meta) {
+    return meta.gold > 0 ? `${meta.name} (${meta.gold.toLocaleString()}G)` : meta.name;
+  }
+  if (KNOWN_TRINKET_IDS.has(itemId) || itemId === 2055) {
+    return getTrinketName(itemId);
+  }
+  return `아이템 #${itemId}`;
+}

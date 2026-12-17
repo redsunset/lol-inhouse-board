@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { PersonalSummary } from '../lib/personalAnalytics';
 import { formatDuration, formatKda, POSITION_LABELS } from '../lib/analytics';
+import { getChampionKoreanName, useChampionNameMap } from '../lib/ddragon';
 import { NO_MY_ACCOUNT_OVERRIDE } from '../lib/myAccounts';
 import { ChampionIcon, ItemIconRow, SpellAndRuneStack } from './LoLAssets';
 
@@ -30,6 +31,7 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
   onOpenAccountModal,
   onSelectMatch,
 }) => {
+  const champMap = useChampionNameMap();
   return (
     <div className="space-y-6">
       {/* Top Bar: Connected Accounts + Include Inhouse Toggle */}
@@ -323,7 +325,9 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
                       <td className="py-2.5 px-4">
                         <div className="flex items-center gap-2.5">
                           <ChampionIcon champion={c.champion} size="sm" />
-                          <span className="font-bold text-white">{c.champion}</span>
+                          <span className="font-bold text-white">
+                            {getChampionKoreanName(c.champion, champMap)}
+                          </span>
                         </div>
                       </td>
                       <td className="py-2.5 px-3 font-mono">
@@ -450,7 +454,7 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
                           )}
                         </div>
                         <div className="text-[11px] text-slate-400 mt-1 flex flex-wrap items-center gap-2 whitespace-nowrap">
-                          <span>{me.champion}</span>
+                          <span>{getChampionKoreanName(me.champion, champMap)}</span>
                           <span>·</span>
                           <span>{formatDuration(match.gameDurationSec)}</span>
                           <span>·</span>

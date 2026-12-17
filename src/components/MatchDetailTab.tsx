@@ -29,6 +29,7 @@ import {
   formatKda,
   POSITION_LABELS,
 } from '../lib/analytics';
+import { getChampionKoreanName, useChampionNameMap } from '../lib/ddragon';
 import { ChampionIcon, ItemIconRow, SpellAndRuneStack } from './LoLAssets';
 
 interface MatchDetailTabProps {
@@ -75,6 +76,7 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
   onMoveMatch,
   onOverrideMatchAccount,
 }) => {
+  const champMap = useChampionNameMap();
   const selectedMatch = useMemo(() => {
     return matches.find((m) => m.id === selectedMatchId) ?? matches[0] ?? null;
   }, [matches, selectedMatchId]);
@@ -248,7 +250,7 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                             )}
                           </div>
                           <div className="text-[11px] text-slate-400 mt-0.5">
-                            {p.champion} · Lv.{p.level} · 임팩트 {m?.impactScore ?? 50}점
+                            {getChampionKoreanName(p.champion, champMap)} · Lv.{p.level} · 임팩트 {m?.impactScore ?? 50}점
                           </div>
                         </div>
                       </div>
@@ -471,7 +473,7 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                       value={p.playerKey}
                       className="bg-slate-900 text-slate-100"
                     >
-                      [{POSITION_LABELS[p.position]}] {p.name} ({p.champion})
+                      [{POSITION_LABELS[p.position]}] {p.name} ({getChampionKoreanName(p.champion, champMap)})
                     </option>
                   ))}
                 </optgroup>
@@ -482,7 +484,7 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                       value={p.playerKey}
                       className="bg-slate-900 text-slate-100"
                     >
-                      [{POSITION_LABELS[p.position]}] {p.name} ({p.champion})
+                      [{POSITION_LABELS[p.position]}] {p.name} ({getChampionKoreanName(p.champion, champMap)})
                     </option>
                   ))}
                 </optgroup>
@@ -541,7 +543,7 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-white truncate">{mvp.name}</div>
                   <div className="text-[11px] text-slate-400 truncate">
-                    {mvp.champion} · {mvp.impactScore}점
+                    {getChampionKoreanName(mvp.champion, champMap)} · {mvp.impactScore}점
                   </div>
                 </div>
               </div>
@@ -557,7 +559,7 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-white truncate">{ace.name}</div>
                   <div className="text-[11px] text-slate-400 truncate">
-                    {ace.champion} · {ace.impactScore}점
+                    {getChampionKoreanName(ace.champion, champMap)} · {ace.impactScore}점
                   </div>
                 </div>
               </div>
@@ -573,7 +575,7 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-white truncate">{culprit.name}</div>
                   <div className="text-[11px] text-slate-400 truncate">
-                    {culprit.champion} · {culprit.impactScore}점
+                    {getChampionKoreanName(culprit.champion, champMap)} · {culprit.impactScore}점
                   </div>
                 </div>
               </div>
