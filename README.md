@@ -2,7 +2,8 @@
 
 > **OP.GG · LOL.PS에 잡히지 않는 우리만의 사설 내전(커스텀 게임) 리그 & 골드 가성비 분석 웹 앱**
 
-🔗 **라이브 사이트**: https://redsunset.github.io/lol-inhouse-board/
+🔗 **라이브 사이트**: https://redsunset.github.io/lol-inhouse-board/  
+📋 **패치노트**: [CHANGELOG.md](./CHANGELOG.md) | 📝 **개발 워크로그**: [docs/WORKLOG.md](./docs/WORKLOG.md)
 
 리그 오브 레전드 리플레이 파일(`.rofl`)을 브라우저에 드래그&드롭하기만 하면, **서버 업로드 없이 100% 브라우저 로컬에서 0.1초 만에 파싱**하여 내전 종합 랭킹, 듀오/천적 상성, 골드 대비 딜량(가성비), 맞라이너 1:1 성적표, 오늘의 범인까지 한눈에 분석해 줍니다.
 
