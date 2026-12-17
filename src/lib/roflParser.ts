@@ -284,6 +284,15 @@ function normalizePlayer(raw: RawPlayerStat): PlayerMatchStats {
   const primaryRuneStyle = toNum(raw.PERK_PRIMARY_STYLE) || undefined;
   const subRuneStyle = toNum(raw.PERK_SUB_STYLE) || undefined;
 
+  const rawPerks = [0, 1, 2, 3, 4, 5].map((idx) => toNum(raw[`PERK${idx}`]));
+  if (rawPerks[0] === 0 && keystoneId) {
+    rawPerks[0] = keystoneId;
+  }
+  const perks = rawPerks.some((id) => id > 0) ? rawPerks : undefined;
+
+  const rawStatPerks = [0, 1, 2].map((idx) => toNum(raw[`STAT_PERK_${idx}`]));
+  const statPerks = rawStatPerks.some((id) => id > 0) ? rawStatPerks : undefined;
+
   return {
     name,
     tagLine,
@@ -336,6 +345,8 @@ function normalizePlayer(raw: RawPlayerStat): PlayerMatchStats {
     keystoneId,
     primaryRuneStyle,
     subRuneStyle,
+    perks,
+    statPerks,
   };
 }
 
@@ -396,5 +407,70 @@ export async function parseRoflFile(file: File): Promise<ParsedMatch> {
     playedAt: file.lastModified || Date.now(),
     winningTeam,
     players,
+  };
+}
+
+/**
+ * 이미 저장된 경기(구버전 파서로 저장되어 룬·와드 등이 누락된 경우)에
+ * 동일 .rofl 재업로드 시 누락된 메타데이터만 안전하게 보강한다.
+ * 변경된 필드가 하나도 없으면 null을 반환한다.
+ */
+export function enrichMatchMetadata(
+  existing: ParsedMatch,
+  fresh: ParsedMatch
+): ParsedMatch | null {
+  const freshByKey = new Map<string, PlayerMatchStats>();
+  const freshByChamp = new Map<string, PlayerMatchStats>();
+  for (const fp of fresh.players) {
+    freshByKey.set(`${fp.team}:${fp.playerKey}`, fp);
+    freshByChamp.set(`${fp.team}:${fp.champion}`, fp);
+  }
+
+  let changed = false;
+  const updatedPlayers = existing.players.map((ep) => {
+    const fp =
+      freshByKey.get(`${ep.team}:${ep.playerKey}`) ??
+      freshByChamp.get(`${ep.team}:${ep.champion}`);
+    if (!fp) return ep;
+
+    const next = { ...ep };
+
+    if (ep.trinket === undefined && fp.trinket !== undefined) {
+      next.items = fp.items;
+      next.trinket = fp.trinket;
+      changed = true;
+    }
+    if (!ep.summonerSpells && fp.summonerSpells) {
+      next.summonerSpells = fp.summonerSpells;
+      changed = true;
+    }
+    if (!ep.keystoneId && fp.keystoneId) {
+      next.keystoneId = fp.keystoneId;
+      changed = true;
+    }
+    if (!ep.primaryRuneStyle && fp.primaryRuneStyle) {
+      next.primaryRuneStyle = fp.primaryRuneStyle;
+      changed = true;
+    }
+    if (!ep.subRuneStyle && fp.subRuneStyle) {
+      next.subRuneStyle = fp.subRuneStyle;
+      changed = true;
+    }
+    if ((!ep.perks || ep.perks.length === 0) && fp.perks && fp.perks.length > 0) {
+      next.perks = fp.perks;
+      changed = true;
+    }
+    if ((!ep.statPerks || ep.statPerks.length === 0) && fp.statPerks && fp.statPerks.length > 0) {
+      next.statPerks = fp.statPerks;
+      changed = true;
+    }
+
+    return next;
+  });
+
+  if (!changed) return null;
+  return {
+    ...existing,
+    players: updatedPlayers,
   };
 }

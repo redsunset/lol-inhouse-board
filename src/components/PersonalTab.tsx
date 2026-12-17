@@ -402,6 +402,8 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
                         keystoneId={me.keystoneId}
                         primaryRuneStyle={me.primaryRuneStyle}
                         subRuneStyle={me.subRuneStyle}
+                        perks={me.perks}
+                        statPerks={me.statPerks}
                         size="md"
                       />
                       <div className="min-w-0 ml-0.5">

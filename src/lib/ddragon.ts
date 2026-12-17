@@ -266,3 +266,20 @@ export function useRuneMap(): Record<number, RuneMeta> {
 export function getRuneIconUrl(iconPath: string): string {
   return `https://ddragon.leagueoflegends.com/cdn/img/${iconPath}`;
 }
+
+const STAT_PERK_MAP: Record<number, RuneMeta> = {
+  5008: { name: '적응형 능력치 +9', icon: 'perk-images/StatMods/StatModsAdaptiveForceIcon.png' },
+  5005: { name: '공격 속도 +10%', icon: 'perk-images/StatMods/StatModsAttackSpeedIcon.png' },
+  5007: { name: '스킬 가속 +8', icon: 'perk-images/StatMods/StatModsCDRScalingIcon.png' },
+  5010: { name: '이동 속도 +2%', icon: 'perk-images/StatMods/StatModsMovementSpeedIcon.png' },
+  5001: { name: '성장 체력 +10~180', icon: 'perk-images/StatMods/StatModsHealthScalingIcon.png' },
+  5011: { name: '체력 +65', icon: 'perk-images/StatMods/StatModsHealthPlusIcon.png' },
+  5013: { name: '강인함 · 둔화 저항 +10%', icon: 'perk-images/StatMods/StatModsTenacityIcon.png' },
+  5002: { name: '방어력 +6', icon: 'perk-images/StatMods/StatModsArmorIcon.png' },
+  5003: { name: '마법 저항력 +8', icon: 'perk-images/StatMods/StatModsMagicResIcon.png' },
+};
+
+export function getStatPerkMeta(statPerkId?: number): RuneMeta | null {
+  if (!statPerkId || statPerkId <= 0) return null;
+  return STAT_PERK_MAP[statPerkId] ?? null;
+}

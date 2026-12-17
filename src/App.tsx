@@ -11,7 +11,7 @@ import {
   User,
 } from 'lucide-react';
 import type { InhouseGroup, MatchCategory, ParsedMatch } from './types/rofl';
-import { computeMatchFingerprint, parseRoflFile } from './lib/roflParser';
+import { computeMatchFingerprint, enrichMatchMetadata, parseRoflFile } from './lib/roflParser';
 import {
   clearAllMatches,
   deleteMatchById,
@@ -376,9 +376,10 @@ export const App: React.FC = () => {
     }
 
     setIsParsing(true);
-    const existingIds = new Set(realMatches.map((m) => m.id));
-    const existingFingerprints = new Set(realMatches.map((m) => computeMatchFingerprint(m)));
+    const existingById = new Map(realMatches.map((m) => [m.id, m]));
+    const existingByFp = new Map(realMatches.map((m) => [computeMatchFingerprint(m), m]));
     const parsedNew: ParsedMatch[] = [];
+    const enrichedMatches = new Map<string, ParsedMatch>();
     let duplicates = 0;
     const errors: string[] = [];
 
@@ -386,37 +387,55 @@ export const App: React.FC = () => {
       try {
         const parsed = await parseRoflFile(file);
         const fingerprint = computeMatchFingerprint(parsed);
-        if (existingIds.has(parsed.id) || existingFingerprints.has(fingerprint)) {
-          duplicates++;
+        const existingMatch = existingById.get(parsed.id) ?? existingByFp.get(fingerprint);
+
+        if (existingMatch) {
+          const base = enrichedMatches.get(existingMatch.id) ?? existingMatch;
+          const updated = enrichMatchMetadata(base, parsed);
+          if (updated) {
+            enrichedMatches.set(updated.id, updated);
+            existingById.set(updated.id, updated);
+            existingByFp.set(fingerprint, updated);
+          } else {
+            duplicates++;
+          }
         } else {
-          existingIds.add(parsed.id);
-          existingFingerprints.add(fingerprint);
-          parsedNew.push({
+          const nextMatch: ParsedMatch = {
             ...parsed,
             category: mode,
             ...(mode === 'inhouse' ? { inhouseGroupId: targetGroupId } : {}),
-          });
+          };
+          existingById.set(nextMatch.id, nextMatch);
+          existingByFp.set(fingerprint, nextMatch);
+          parsedNew.push(nextMatch);
         }
       } catch (err) {
         errors.push(err instanceof Error ? err.message : `${file.name} 파싱 실패`);
       }
     }
 
-    if (parsedNew.length > 0) {
-      await saveMatches(parsedNew);
+    const enrichedList = [...enrichedMatches.values()];
+    if (parsedNew.length > 0 || enrichedList.length > 0) {
+      await saveMatches([...parsedNew, ...enrichedList]);
       setRealMatches((prev) =>
-        [...parsedNew, ...prev].sort((a, b) => b.playedAt - a.playedAt)
+        [
+          ...parsedNew,
+          ...prev.map((m) => enrichedMatches.get(m.id) ?? m),
+        ].sort((a, b) => b.playedAt - a.playedAt)
       );
     }
 
     setIsParsing(false);
 
-    if (errors.length > 0 && parsedNew.length === 0) {
+    if (errors.length > 0 && parsedNew.length === 0 && enrichedList.length === 0) {
       showToast('error', errors[0]);
     } else {
       const parts: string[] = [];
       const label = mode === 'inhouse' ? targetGroupName : '개인 전적';
       if (parsedNew.length > 0) parts.push(`[${label}] ${parsedNew.length}판 추가 완료`);
+      if (enrichedList.length > 0) {
+        parts.push(`기존 경기 ${enrichedList.length}판 룬·와드 정보 보강 완료`);
+      }
       if (duplicates > 0) parts.push(`중복 ${duplicates}판 제외`);
       if (errors.length > 0) parts.push(`오류 ${errors.length}건`);
       showToast(errors.length > 0 ? 'error' : 'success', parts.join(' · '));

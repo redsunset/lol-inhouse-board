@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-17 — 세부 룬 팝오버, 빈 스펠 슬롯 숨김 & 기존 경기 재업로드 자동 보강
+
+### 핵심 결론 & 설계 결정
+1. **세부 룬 전체 파싱 & Portal 팝오버 (`SpellAndRuneStack`)**
+   - `roflParser.ts`에서 `PERK0~5`(핵심 + 주 3 + 보조 2)와 `STAT_PERK_0~2`(능력치 파편 3개)를 모두 추출.
+   - `ddragon.ts`에 능력치 파편 아이콘·한글명 매핑 추가.
+   - 테이블 `overflow-x-auto`에 잘리지 않도록 `createPortal` 기반 호버/탭 팝오버로 전체 룬 구성을 표시.
+   - 실제 `.rofl`에 소환사 주문 ID가 없는 경우 불필요한 `-` 빈칸을 숨겨 레이아웃을 깔끔하게 정리.
+2. **기존 경기 메타데이터 자동 보강 (`enrichMatchMetadata`)**
+   - 이미 저장된 경기의 `.rofl` 파일을 다시 드래그&드롭하면 중복으로 무시하지 않고, 누락된 룬·와드·세부 파편 정보만 기존 경기에 안전하게 병합·저장(세션·내 계정 지정 등 기존 설정 보존).
+
+### 주요 변경 파일
+- 수정: `src/types/rofl.ts`, `src/lib/roflParser.ts`, `src/lib/ddragon.ts`, `src/lib/sampleData.ts`, `src/components/LoLAssets.tsx`, `src/components/MatchDetailTab.tsx`, `src/components/PersonalTab.tsx`, `src/App.tsx`
+
+---
+
 ## 2026-12-17 — 효율 배수 제거, 아이템 6+와드·스펠·룬 표시 및 통합 전적 정렬 수정
 
 ### 핵심 결론 & 설계 결정

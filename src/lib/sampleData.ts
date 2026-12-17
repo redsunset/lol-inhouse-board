@@ -254,32 +254,124 @@ const SAMPLE_SPELLS_BY_POS: Record<Position, [number, number][]> = {
 
 const SAMPLE_RUNES_BY_POS: Record<
   Position,
-  { keystoneId: number; primaryRuneStyle: number; subRuneStyle: number }[]
+  {
+    keystoneId: number;
+    primaryRuneStyle: number;
+    subRuneStyle: number;
+    perks: number[];
+    statPerks: number[];
+  }[]
 > = {
   TOP: [
-    { keystoneId: 8010, primaryRuneStyle: 8000, subRuneStyle: 8400 },
-    { keystoneId: 8437, primaryRuneStyle: 8400, subRuneStyle: 8000 },
+    {
+      keystoneId: 8010,
+      primaryRuneStyle: 8000,
+      subRuneStyle: 8400,
+      perks: [8010, 9111, 9104, 8299, 8444, 8451],
+      statPerks: [5005, 5008, 5001],
+    },
+    {
+      keystoneId: 8437,
+      primaryRuneStyle: 8400,
+      subRuneStyle: 8000,
+      perks: [8437, 8446, 8444, 8451, 9111, 9104],
+      statPerks: [5005, 5008, 5011],
+    },
   ],
   JUNGLE: [
-    { keystoneId: 8010, primaryRuneStyle: 8000, subRuneStyle: 8300 },
-    { keystoneId: 8112, primaryRuneStyle: 8100, subRuneStyle: 8000 },
+    {
+      keystoneId: 8010,
+      primaryRuneStyle: 8000,
+      subRuneStyle: 8300,
+      perks: [8010, 9111, 9104, 8014, 8304, 8347],
+      statPerks: [5005, 5008, 5001],
+    },
+    {
+      keystoneId: 8112,
+      primaryRuneStyle: 8100,
+      subRuneStyle: 8000,
+      perks: [8112, 8143, 8138, 8135, 9111, 8014],
+      statPerks: [5008, 5008, 5001],
+    },
   ],
   MIDDLE: [
-    { keystoneId: 8112, primaryRuneStyle: 8100, subRuneStyle: 8200 },
-    { keystoneId: 8214, primaryRuneStyle: 8200, subRuneStyle: 8300 },
-    { keystoneId: 8229, primaryRuneStyle: 8200, subRuneStyle: 8000 },
+    {
+      keystoneId: 8112,
+      primaryRuneStyle: 8100,
+      subRuneStyle: 8200,
+      perks: [8112, 8139, 8138, 8106, 8226, 8210],
+      statPerks: [5008, 5008, 5011],
+    },
+    {
+      keystoneId: 8214,
+      primaryRuneStyle: 8200,
+      subRuneStyle: 8300,
+      perks: [8214, 8226, 8210, 8237, 8345, 8347],
+      statPerks: [5007, 5008, 5001],
+    },
+    {
+      keystoneId: 8229,
+      primaryRuneStyle: 8200,
+      subRuneStyle: 8000,
+      perks: [8229, 8226, 8210, 8237, 8009, 8014],
+      statPerks: [5008, 5008, 5001],
+    },
   ],
   BOTTOM: [
-    { keystoneId: 8008, primaryRuneStyle: 8000, subRuneStyle: 8300 },
-    { keystoneId: 8005, primaryRuneStyle: 8000, subRuneStyle: 8200 },
-    { keystoneId: 8021, primaryRuneStyle: 8000, subRuneStyle: 8400 },
+    {
+      keystoneId: 8008,
+      primaryRuneStyle: 8000,
+      subRuneStyle: 8300,
+      perks: [8008, 8009, 9103, 8014, 8304, 8345],
+      statPerks: [5005, 5008, 5011],
+    },
+    {
+      keystoneId: 8005,
+      primaryRuneStyle: 8000,
+      subRuneStyle: 8200,
+      perks: [8005, 9111, 9104, 8014, 8233, 8236],
+      statPerks: [5005, 5008, 5001],
+    },
+    {
+      keystoneId: 8021,
+      primaryRuneStyle: 8000,
+      subRuneStyle: 8400,
+      perks: [8021, 9111, 9103, 8014, 8473, 8451],
+      statPerks: [5005, 5008, 5011],
+    },
   ],
   UTILITY: [
-    { keystoneId: 8439, primaryRuneStyle: 8400, subRuneStyle: 8300 },
-    { keystoneId: 8465, primaryRuneStyle: 8400, subRuneStyle: 8200 },
-    { keystoneId: 8214, primaryRuneStyle: 8200, subRuneStyle: 8400 },
+    {
+      keystoneId: 8439,
+      primaryRuneStyle: 8400,
+      subRuneStyle: 8300,
+      perks: [8439, 8463, 8473, 8242, 8306, 8347],
+      statPerks: [5007, 5010, 5011],
+    },
+    {
+      keystoneId: 8465,
+      primaryRuneStyle: 8400,
+      subRuneStyle: 8200,
+      perks: [8465, 8463, 8473, 8453, 8226, 8210],
+      statPerks: [5007, 5010, 5011],
+    },
+    {
+      keystoneId: 8214,
+      primaryRuneStyle: 8200,
+      subRuneStyle: 8400,
+      perks: [8214, 8226, 8210, 8237, 8473, 8453],
+      statPerks: [5007, 5008, 5011],
+    },
   ],
-  UNKNOWN: [{ keystoneId: 8010, primaryRuneStyle: 8000, subRuneStyle: 8400 }],
+  UNKNOWN: [
+    {
+      keystoneId: 8010,
+      primaryRuneStyle: 8000,
+      subRuneStyle: 8400,
+      perks: [8010, 9111, 9104, 8299, 8444, 8451],
+      statPerks: [5005, 5008, 5001],
+    },
+  ],
 };
 
 const POSITIONS: Position[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
@@ -513,6 +605,8 @@ function createPlayerStats(
     keystoneId: runePreset.keystoneId,
     primaryRuneStyle: runePreset.primaryRuneStyle,
     subRuneStyle: runePreset.subRuneStyle,
+    perks: runePreset.perks,
+    statPerks: runePreset.statPerks,
   };
 }
 

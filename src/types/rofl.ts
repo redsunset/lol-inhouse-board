@@ -73,6 +73,10 @@ export interface PlayerMatchStats {
   primaryRuneStyle?: number;
   /** 보조 룬 빌드 ID (PERK_SUB_STYLE) */
   subRuneStyle?: number;
+  /** 세부 룬 6개 [PERK0(핵심), PERK1, PERK2, PERK3, PERK4(보조1), PERK5(보조2)] */
+  perks?: number[];
+  /** 능력치 파편 3개 [공격, 유연, 방어] (STAT_PERK_0~2) */
+  statPerks?: number[];
 }
 
 export interface ParsedMatch {

@@ -246,6 +246,8 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                           keystoneId={p.keystoneId}
                           primaryRuneStyle={p.primaryRuneStyle}
                           subRuneStyle={p.subRuneStyle}
+                          perks={p.perks}
+                          statPerks={p.statPerks}
                           size="sm"
                         />
                         <div className="ml-0.5">
