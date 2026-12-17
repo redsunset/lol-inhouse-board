@@ -52,7 +52,8 @@ interface ToastState {
 }
 
 export const App: React.FC = () => {
-  const [matches, setMatches] = useState<ParsedMatch[]>([]);
+  const [realMatches, setRealMatches] = useState<ParsedMatch[]>([]);
+  const [sampleMatches, setSampleMatches] = useState<ParsedMatch[] | null>(null);
   const [mode, setMode] = useState<MatchCategory>('inhouse');
   const [inhouseTab, setInhouseTab] = useState<InhouseTabId>('overview');
   const [personalTab, setPersonalTab] = useState<PersonalTabId>('personal-overview');
@@ -61,11 +62,18 @@ export const App: React.FC = () => {
   const [selectedSynergyPlayer, setSelectedSynergyPlayer] = useState<string | undefined>();
 
   const [myAccountKeys, setMyAccountKeys] = useState<string[]>(() => loadMyAccountKeys());
+  const [sampleAccountKeys, setSampleAccountKeys] = useState<string[]>(() =>
+    SAMPLE_DEFAULT_MY_ACCOUNTS.map(normalizeAccountKey)
+  );
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
 
   const [isParsing, setIsParsing] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
+
+  const isSampleSession = sampleMatches !== null;
+  const matches = sampleMatches ?? realMatches;
+  const activeMyAccountKeys = isSampleSession ? sampleAccountKeys : myAccountKeys;
 
   const showToast = (type: 'success' | 'error', message: string) => {
     setToast({ type, message });
@@ -77,16 +85,22 @@ export const App: React.FC = () => {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // 초기 로드: IndexedDB에서 저장된 경기 기록 불러오기
+  // 초기 로드: IndexedDB에서 실제 경기 기록만 불러오기 (과거 저장된 샘플 잔여분 자동 정리)
   useEffect(() => {
     (async () => {
       const saved = await loadAllMatches();
-      setMatches(saved);
+      const legacySamples = saved.filter((m) => m.isSample);
+      if (legacySamples.length > 0) {
+        for (const s of legacySamples) {
+          await deleteMatchById(s.id);
+        }
+      }
+      setRealMatches(saved.filter((m) => !m.isSample));
       setIsLoaded(true);
     })();
   }, []);
 
-  const myAccountSet = useMemo(() => new Set(myAccountKeys), [myAccountKeys]);
+  const myAccountSet = useMemo(() => new Set(activeMyAccountKeys), [activeMyAccountKeys]);
 
   const inhouseMatches = useMemo(
     () => matches.filter((m) => (m.category ?? 'inhouse') === 'inhouse'),
@@ -128,10 +142,13 @@ export const App: React.FC = () => {
       .sort((a, b) => b.games - a.games || a.name.localeCompare(b.name));
   }, [matches]);
 
-  const hasSample = useMemo(() => matches.some((m) => m.isSample), [matches]);
-
   const handleSaveMyAccounts = (keys: string[]) => {
     const normalized = [...new Set(keys.map(normalizeAccountKey).filter(Boolean))];
+    if (isSampleSession) {
+      setSampleAccountKeys(normalized);
+      showToast('success', `샘플 세션 내 계정 ${normalized.length}개가 적용되었습니다.`);
+      return;
+    }
     setMyAccountKeys(normalized);
     saveMyAccountKeys(normalized);
     showToast('success', `내 계정 ${normalized.length}개가 저장되었습니다.`);
@@ -141,8 +158,13 @@ export const App: React.FC = () => {
     const files = Array.from(fileList);
     if (files.length === 0) return;
 
+    // 샘플 체험 중 실제 .rofl 업로드 시 자동으로 체험 종료 후 실제 데이터에 추가
+    if (isSampleSession) {
+      setSampleMatches(null);
+    }
+
     setIsParsing(true);
-    const existingIds = new Set(matches.map((m) => m.id));
+    const existingIds = new Set(realMatches.map((m) => m.id));
     const parsedNew: ParsedMatch[] = [];
     let duplicates = 0;
     const errors: string[] = [];
@@ -163,7 +185,7 @@ export const App: React.FC = () => {
 
     if (parsedNew.length > 0) {
       await saveMatches(parsedNew);
-      setMatches((prev) =>
+      setRealMatches((prev) =>
         [...parsedNew, ...prev].sort((a, b) => b.playedAt - a.playedAt)
       );
     }
@@ -182,65 +204,79 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleLoadSample = async () => {
-    const samples = generateSampleInhouseMatches();
-    await saveMatches(samples);
-    setMatches((prev) => {
-      const nonSample = prev.filter((m) => !m.isSample);
-      return [...samples, ...nonSample].sort((a, b) => b.playedAt - a.playedAt);
-    });
-    if (myAccountKeys.length === 0) {
-      const defaultKeys = SAMPLE_DEFAULT_MY_ACCOUNTS.map(normalizeAccountKey);
-      setMyAccountKeys(defaultKeys);
-      saveMyAccountKeys(defaultKeys);
+  const handleToggleSampleSession = () => {
+    if (isSampleSession) {
+      setSampleMatches(null);
+      showToast('success', '샘플 체험을 종료하고 내 데이터로 돌아왔습니다.');
+    } else {
+      setSampleMatches(generateSampleInhouseMatches());
+      setSampleAccountKeys(SAMPLE_DEFAULT_MY_ACCOUNTS.map(normalizeAccountKey));
+      showToast('success', '임시 샘플 체험 세션을 열었습니다. (내 데이터와 분리됨)');
     }
-    showToast('success', '샘플 내전 8판 + 개인 4판(본계·부계)을 불러왔습니다!');
   };
 
   const handleExportJson = () => {
-    const json = exportMatchesToJson(matches);
+    const json = exportMatchesToJson(realMatches);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `rofl-inhouse-board-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `rofl-inhouse-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('success', `${matches.length}판 데이터를 JSON으로 저장했습니다.`);
+    showToast('success', `${realMatches.length}판 기록을 JSON 파일로 백업했습니다.`);
   };
 
   const handleImportJson = async (file: File) => {
     try {
       const text = await file.text();
-      const imported = parseImportedBundle(text);
+      const imported = parseImportedBundle(text).filter((m) => !m.isSample);
       if (imported.length === 0) {
         showToast('error', '가져올 경기 데이터가 없습니다.');
         return;
       }
+      if (isSampleSession) {
+        setSampleMatches(null);
+      }
       await saveMatches(imported);
-      setMatches((prev) => {
+      setRealMatches((prev) => {
         const map = new Map(prev.map((m) => [m.id, m]));
         for (const m of imported) map.set(m.id, m);
         return [...map.values()].sort((a, b) => b.playedAt - a.playedAt);
       });
-      showToast('success', `JSON에서 ${imported.length}판 기록을 병합했습니다.`);
+      showToast('success', `JSON에서 ${imported.length}판 기록을 불러왔습니다.`);
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'JSON 가져오기 실패');
+      showToast('error', err instanceof Error ? err.message : 'JSON 불러오기 실패');
     }
   };
 
   const handleDeleteMatch = async (id: string) => {
+    if (isSampleSession) {
+      setSampleMatches((prev) => (prev ? prev.filter((m) => m.id !== id) : null));
+      showToast('success', '샘플 세션에서 경기를 제거했습니다.');
+      return;
+    }
     await deleteMatchById(id);
-    setMatches((prev) => prev.filter((m) => m.id !== id));
+    setRealMatches((prev) => prev.filter((m) => m.id !== id));
     showToast('success', '경기를 삭제했습니다.');
   };
 
   const handleChangeMatchCategory = async (id: string, nextCategory: MatchCategory) => {
-    const target = matches.find((m) => m.id === id);
+    if (isSampleSession) {
+      setSampleMatches((prev) =>
+        prev ? prev.map((m) => (m.id === id ? { ...m, category: nextCategory } : m)) : null
+      );
+      showToast(
+        'success',
+        `샘플 경기를 [${nextCategory === 'personal' ? '개인 전적' : '내전'}] 칸으로 이동했습니다.`
+      );
+      return;
+    }
+    const target = realMatches.find((m) => m.id === id);
     if (!target) return;
     const updated: ParsedMatch = { ...target, category: nextCategory };
     await saveMatches([updated]);
-    setMatches((prev) => prev.map((m) => (m.id === id ? updated : m)));
+    setRealMatches((prev) => prev.map((m) => (m.id === id ? updated : m)));
     showToast(
       'success',
       `경기를 [${nextCategory === 'personal' ? '개인 전적' : '내전'}] 칸으로 이동했습니다.`
@@ -250,7 +286,7 @@ export const App: React.FC = () => {
   const handleClearAll = async () => {
     if (!window.confirm('저장된 모든 경기 기록을 초기화할까요?')) return;
     await clearAllMatches();
-    setMatches([]);
+    setRealMatches([]);
     showToast('success', '모든 기록을 초기화했습니다.');
   };
 
@@ -279,12 +315,12 @@ export const App: React.FC = () => {
         inhouseCount={inhouseMatches.length}
         personalCount={personalOnlyMatches.length}
         matchCount={matches.length}
-        myAccountCount={myAccountKeys.length}
-        hasSample={hasSample}
+        myAccountCount={activeMyAccountKeys.length}
+        isSampleSession={isSampleSession}
         isParsing={isParsing}
         onOpenMyAccounts={() => setIsAccountModalOpen(true)}
         onFilesSelected={handleFilesSelected}
-        onLoadSample={handleLoadSample}
+        onToggleSampleSession={handleToggleSampleSession}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onClearAll={handleClearAll}
@@ -292,7 +328,7 @@ export const App: React.FC = () => {
 
       <MyAccountsModal
         isOpen={isAccountModalOpen}
-        selectedKeys={myAccountKeys}
+        selectedKeys={activeMyAccountKeys}
         discoveredAccounts={discoveredAccounts}
         onSave={handleSaveMyAccounts}
         onClose={() => setIsAccountModalOpen(false)}
@@ -339,11 +375,11 @@ export const App: React.FC = () => {
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={handleLoadSample}
+                onClick={handleToggleSampleSession}
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-lg shadow-amber-500/20 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
-                샘플 데이터(내전 8판 + 개인 4판)로 체험하기
+                임시 샘플 세션으로 체험하기
               </button>
             </div>
 
@@ -456,7 +492,7 @@ export const App: React.FC = () => {
             {personalTab === 'personal-overview' && (
               <PersonalTab
                 summary={personalSummary}
-                myAccountKeys={myAccountKeys}
+                myAccountKeys={activeMyAccountKeys}
                 includeInhouse={includeInhouseInPersonal}
                 onToggleIncludeInhouse={setIncludeInhouseInPersonal}
                 onOpenAccountModal={() => setIsAccountModalOpen(true)}

@@ -10,6 +10,7 @@ import {
   UserCheck,
   Users,
   User,
+  LogOut,
 } from 'lucide-react';
 import type { MatchCategory } from '../types/rofl';
 
@@ -20,11 +21,11 @@ interface DropZoneHeaderProps {
   personalCount: number;
   matchCount: number;
   myAccountCount: number;
-  hasSample: boolean;
+  isSampleSession: boolean;
   isParsing: boolean;
   onOpenMyAccounts: () => void;
   onFilesSelected: (files: FileList | File[]) => void;
-  onLoadSample: () => void;
+  onToggleSampleSession: () => void;
   onExportJson: () => void;
   onImportJson: (file: File) => void;
   onClearAll: () => void;
@@ -37,11 +38,11 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
   personalCount,
   matchCount,
   myAccountCount,
-  hasSample,
+  isSampleSession,
   isParsing,
   onOpenMyAccounts,
   onFilesSelected,
-  onLoadSample,
+  onToggleSampleSession,
   onExportJson,
   onImportJson,
   onClearAll,
@@ -147,40 +148,53 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
 
             <button
               type="button"
-              onClick={onLoadSample}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
-              title="샘플 내전 8판 + 개인 4판 불러오기"
+              onClick={onToggleSampleSession}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                isSampleSession
+                  ? 'bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border-purple-400/40'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+              title="내 데이터와 분리된 임시 세션에서 샘플로 기능 체험"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              {hasSample ? '샘플 재로드' : '샘플 데이터'}
+              {isSampleSession ? (
+                <>
+                  <LogOut className="w-3.5 h-3.5 text-purple-300" />
+                  체험 종료
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  샘플 체험
+                </>
+              )}
             </button>
 
             <button
               type="button"
               onClick={() => jsonInputRef.current?.click()}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition cursor-pointer"
-              title="팀원이 공유한 내전 JSON 불러오기"
+              title="백업해 둔 JSON 또는 팀원이 공유한 JSON 파일 불러오기"
             >
               <FolderInput className="w-3.5 h-3.5" />
               JSON 불러오기
             </button>
 
-            {matchCount > 0 && (
+            {matchCount > 0 && !isSampleSession && (
               <>
                 <button
                   type="button"
                   onClick={onExportJson}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition cursor-pointer"
-                  title="현재 내전 기록을 JSON 파일로 저장하여 디스코드 등에 공유"
+                  title="내 기록을 JSON 파일로 백업하거나 팀원에게 공유"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  공유용 저장
+                  JSON 백업
                 </button>
                 <button
                   type="button"
                   onClick={onClearAll}
                   className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs font-medium bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 transition cursor-pointer"
-                  title="저장된 모든 내전 기록 초기화"
+                  title="저장된 모든 기록 초기화"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -188,6 +202,27 @@ export const DropZoneHeader: React.FC<DropZoneHeaderProps> = ({
             )}
           </div>
         </div>
+
+        {/* Sample Session Banner */}
+        {isSampleSession && (
+          <div className="mt-3 rounded-xl bg-purple-500/15 border border-purple-400/35 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-purple-200">
+              <Sparkles className="w-4 h-4 text-purple-300 shrink-0" />
+              <span>
+                <strong>임시 샘플 체험 모드</strong>입니다. 실제 저장된 내 데이터와 완전히 분리되어
+                있으며 저장되지 않습니다.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onToggleSampleSession}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-500 hover:bg-purple-400 text-slate-950 transition cursor-pointer"
+            >
+              <LogOut className="w-3 h-3" />
+              체험 종료하고 내 데이터로 돌아가기
+            </button>
+          </div>
+        )}
 
         {/* Mode Switcher (내전 칸 vs 개인 칸) + Compact Drop Strip */}
         <div className="mt-3 flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
