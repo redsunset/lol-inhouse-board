@@ -62,7 +62,6 @@ export function analyzeMatchEfficiency(match: ParsedMatch): PlayerEfficiencyMetr
     const dmgPer1kGold = p.goldEarned > 0 ? (p.damageToChampions / p.goldEarned) * 1000 : 0;
     const damageShare = t.dmg > 0 ? (p.damageToChampions / t.dmg) * 100 : 0;
     const goldShare = t.gold > 0 ? (p.goldEarned / t.gold) * 100 : 20;
-    const efficiencyRatio = goldShare > 0 ? damageShare / goldShare : 1;
     const killParticipation = t.kills > 0 ? ((p.kills + p.assists) / t.kills) * 100 : 0;
     const deadTimeRatio =
       match.gameDurationSec > 0 ? (p.totalTimeSpentDead / match.gameDurationSec) * 100 : 0;
@@ -75,7 +74,7 @@ export function analyzeMatchEfficiency(match: ParsedMatch): PlayerEfficiencyMetr
 
     const effScore = isSup
       ? Math.min(26, (p.visionScore / maxVision) * 18 + Math.min(8, (p.healOnTeammates + p.shieldOnTeammates) / 1000))
-      : Math.min(28, efficiencyRatio * 18 + (dmgPer1kGold / maxDmgPer1k) * 8);
+      : Math.min(28, (dmgPer1kGold / maxDmgPer1k) * 18 + Math.min(10, damageShare * 0.35));
 
     const objScore = Math.min(12, (p.damageToTurrets / maxTurretDmg) * 7 + (p.visionScore / maxVision) * 5);
     const survivalPenalty = Math.min(18, deadTimeRatio * 0.72);
@@ -89,17 +88,17 @@ export function analyzeMatchEfficiency(match: ParsedMatch): PlayerEfficiencyMetr
     // 재미 / 팩트폭력 뱃지 판정
     const badges: FunBadge[] = [];
 
-    if (!isSup && (dmgPer1kGold >= maxDmgPer1k * 0.99 || efficiencyRatio >= 1.32)) {
+    if (!isSup && dmgPer1kGold >= maxDmgPer1k * 0.99) {
       badges.push({
         id: 'efficiency-monster',
         label: '가성비 괴물',
         emoji: '🔥',
-        description: `1k골드당 ${Math.round(dmgPer1kGold).toLocaleString()}딜 (효율 ${efficiencyRatio.toFixed(2)}x)`,
+        description: `1k골드당 ${Math.round(dmgPer1kGold).toLocaleString()}딜 (경기 최고)`,
         tone: 'gold',
       });
     }
 
-    if (!isSup && goldShare >= 21 && efficiencyRatio <= 0.74) {
+    if (!isSup && goldShare >= 21 && damageShare <= 15) {
       badges.push({
         id: 'gold-sink',
         label: '먹튀 주의보',
@@ -199,7 +198,6 @@ export function analyzeMatchEfficiency(match: ParsedMatch): PlayerEfficiencyMetr
       dmgPer1kGold,
       damageShare,
       goldShare,
-      efficiencyRatio,
       killParticipation,
       deadTimeRatio,
       impactScore,
@@ -328,7 +326,6 @@ export function aggregateInhouseStats(matches: ParsedMatch[]): InhouseSummary {
     damage: number;
     gold: number;
     dmgPer1kSum: number;
-    effRatioSum: number;
     deadRatioSum: number;
     vision: number;
     controlWards: number;
@@ -406,7 +403,6 @@ export function aggregateInhouseStats(matches: ParsedMatch[]): InhouseSummary {
           damage: 0,
           gold: 0,
           dmgPer1kSum: 0,
-          effRatioSum: 0,
           deadRatioSum: 0,
           vision: 0,
           controlWards: 0,
@@ -431,7 +427,6 @@ export function aggregateInhouseStats(matches: ParsedMatch[]): InhouseSummary {
       acc.damage += p.damageToChampions;
       acc.gold += p.goldEarned;
       acc.dmgPer1kSum += m?.dmgPer1kGold ?? 0;
-      acc.effRatioSum += m?.efficiencyRatio ?? 1;
       acc.deadRatioSum += m?.deadTimeRatio ?? 0;
       acc.vision += p.visionScore;
       acc.controlWards += p.controlWardsBought;
@@ -574,7 +569,6 @@ export function aggregateInhouseStats(matches: ParsedMatch[]): InhouseSummary {
         avgDamage: acc.damage / acc.games,
         avgGold: acc.gold / acc.games,
         avgDmgPer1kGold: acc.dmgPer1kSum / acc.games,
-        avgEfficiencyRatio: acc.effRatioSum / acc.games,
         avgDeadTimeRatio: acc.deadRatioSum / acc.games,
         avgVisionScore: acc.vision / acc.games,
         avgControlWards: acc.controlWards / acc.games,

@@ -26,7 +26,6 @@ type SortField =
   | 'games'
   | 'kda'
   | 'avgDmgPer1kGold'
-  | 'avgEfficiencyRatio'
   | 'avgDeadTimeRatio'
   | 'mvpCount';
 
@@ -151,7 +150,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <span className="font-mono font-bold text-emerald-300">
                 {Math.round(topEff.avgDmgPer1kGold).toLocaleString()}
               </span>
-              딜 ({topEff.avgEfficiencyRatio.toFixed(2)}x)
+              딜
             </div>
           </div>
         )}
@@ -249,14 +248,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   </span>
                 </th>
                 <th
-                  onClick={() => handleSort('avgEfficiencyRatio')}
-                  className="py-3 px-3 cursor-pointer hover:text-amber-300 select-none"
-                >
-                  <span className="inline-flex items-center gap-1">
-                    가성비 <ArrowUpDown className="w-3 h-3" />
-                  </span>
-                </th>
-                <th
                   onClick={() => handleSort('avgDeadTimeRatio')}
                   className="py-3 px-3 cursor-pointer hover:text-amber-300 select-none"
                 >
@@ -276,12 +267,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             <tbody className="divide-y divide-slate-800/70 text-xs">
               {sortedPlayers.map((p, idx) => {
                 const mainPos = p.favoritePositions[0]?.position ?? 'UNKNOWN';
-                const effColor =
-                  p.avgEfficiencyRatio >= 1.15
-                    ? 'text-emerald-400'
-                    : p.avgEfficiencyRatio <= 0.85
-                      ? 'text-rose-400'
-                      : 'text-slate-300';
                 const isMe = myAccountSet.has(p.playerKey);
                 return (
                   <tr
@@ -359,11 +344,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                         {p.avgKills.toFixed(1)}/{p.avgDeaths.toFixed(1)}/{p.avgAssists.toFixed(1)}
                       </div>
                     </td>
-                    <td className="py-3 px-3 font-mono font-semibold text-slate-100 whitespace-nowrap">
+                    <td className="py-3 px-3 font-mono font-semibold text-emerald-300 whitespace-nowrap">
                       {Math.round(p.avgDmgPer1kGold).toLocaleString()}
-                    </td>
-                    <td className={`py-3 px-3 font-mono font-bold whitespace-nowrap ${effColor}`}>
-                      {p.avgEfficiencyRatio.toFixed(2)}x
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       <span

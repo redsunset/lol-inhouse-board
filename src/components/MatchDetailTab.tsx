@@ -32,7 +32,7 @@ import {
   formatKda,
   POSITION_LABELS,
 } from '../lib/analytics';
-import { ChampionIcon, ItemIconRow } from './LoLAssets';
+import { ChampionIcon, ItemIconRow, SpellAndRuneStack } from './LoLAssets';
 
 interface MatchDetailTabProps {
   mode: MatchCategory;
@@ -80,7 +80,7 @@ function buildAiReviewPrompt(
       const m = metricMap.get(`${team}:${p.playerKey}`);
       const badges = m?.badges.map((b) => b.label).join(', ') || '없음';
       const meTag = isMyPlayerInMatch(match, p.playerKey, myAccountSet) ? ' [ME]' : '';
-      return `- [${POSITION_LABELS[p.position]}] ${p.name}${meTag} (${p.champion}): ${p.kills}/${p.deaths}/${p.assists}, CS ${p.cs}, 골드 ${p.goldEarned}, 딜량 ${p.damageToChampions} (1k골드당 ${Math.round(m?.dmgPer1kGold ?? 0)}딜, 효율 ${(m?.efficiencyRatio ?? 1).toFixed(2)}x), 시야 ${p.visionScore}(핑와 ${p.controlWardsBought}), 사망시간비율 ${(m?.deadTimeRatio ?? 0).toFixed(1)}% | 태그: ${m?.roleTag ?? '-'} | 뱃지: ${badges}`;
+      return `- [${POSITION_LABELS[p.position]}] ${p.name}${meTag} (${p.champion}): ${p.kills}/${p.deaths}/${p.assists}, CS ${p.cs}, 골드 ${p.goldEarned}, 딜량 ${p.damageToChampions} (1k골드당 ${Math.round(m?.dmgPer1kGold ?? 0)}딜), 시야 ${p.visionScore}(핑와 ${p.controlWardsBought}), 사망시간비율 ${(m?.deadTimeRatio ?? 0).toFixed(1)}% | 태그: ${m?.roleTag ?? '-'} | 뱃지: ${badges}`;
     });
     return `### ${label} (${match.winningTeam === team ? '승리' : '패배'})\n${lines.join('\n')}`;
   };
@@ -209,15 +209,15 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] text-left border-collapse text-xs">
+          <table className="w-full min-w-[1100px] text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-slate-800/70 text-[11px] text-slate-400 bg-slate-950/30 whitespace-nowrap">
                 <th className="py-2.5 px-3">플레이어 / 챔피언</th>
                 <th className="py-2.5 px-2.5">KDA</th>
                 <th className="py-2.5 px-2.5">CS / 골드</th>
                 <th className="py-2.5 px-2.5">챔피언 딜량</th>
-                <th className="py-2.5 px-2.5">1k골드당 딜 (효율)</th>
-                <th className="py-2.5 px-2.5">아이템</th>
+                <th className="py-2.5 px-2.5">1k골드당 딜</th>
+                <th className="py-2.5 px-2.5">아이템 / 와드</th>
                 <th className="py-2.5 px-2.5">시야 / 핑와</th>
                 <th className="py-2.5 px-2.5">회색화면</th>
                 <th className="py-2.5 px-3">뱃지 &amp; 판정</th>
@@ -227,7 +227,6 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
               {teamPlayers.map((p: PlayerMatchStats) => {
                 const m = metricMap.get(`${team}:${p.playerKey}`);
                 const dmgPct = (p.damageToChampions / maxDmg) * 100;
-                const eff = m?.efficiencyRatio ?? 1;
                 const isMe = isMyPlayerInMatch(selectedMatch, p.playerKey, myAccountSet);
                 const isDirectOverride = selectedMatch.myPlayerKeyOverride === p.playerKey;
                 return (
@@ -240,9 +239,16 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                     }`}
                   >
                     <td className="py-2.5 px-3">
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-2">
                         <ChampionIcon champion={p.champion} size="md" />
-                        <div>
+                        <SpellAndRuneStack
+                          summonerSpells={p.summonerSpells}
+                          keystoneId={p.keystoneId}
+                          primaryRuneStyle={p.primaryRuneStyle}
+                          subRuneStyle={p.subRuneStyle}
+                          size="sm"
+                        />
+                        <div className="ml-0.5">
                           <div className="flex items-center gap-1.5">
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">
                               {POSITION_LABELS[p.position]}
@@ -320,23 +326,13 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                       </div>
                     </td>
                     <td className="py-2.5 px-2.5 font-mono">
-                      <div className="font-bold text-white">
+                      <div className="font-bold text-emerald-300">
                         {Math.round(m?.dmgPer1kGold ?? 0).toLocaleString()}
                       </div>
-                      <div
-                        className={`text-[11px] font-semibold ${
-                          eff >= 1.15
-                            ? 'text-emerald-400'
-                            : eff <= 0.8
-                              ? 'text-rose-400'
-                              : 'text-slate-400'
-                        }`}
-                      >
-                        {eff.toFixed(2)}x
-                      </div>
+                      <div className="text-[10px] text-slate-500">딜 / 1kG</div>
                     </td>
                     <td className="py-2.5 px-2.5">
-                      <ItemIconRow items={p.items} />
+                      <ItemIconRow items={p.items} trinket={p.trinket} />
                     </td>
                     <td className="py-2.5 px-2.5 font-mono">
                       <div className="text-slate-200">{p.visionScore}점</div>
@@ -646,7 +642,7 @@ export const MatchDetailTab: React.FC<MatchDetailTabProps> = ({
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-white truncate">{effKing.name}</div>
                   <div className="text-[11px] text-slate-400 truncate">
-                    {Math.round(effKing.dmgPer1kGold).toLocaleString()}/1kG ({effKing.efficiencyRatio.toFixed(2)}x)
+                    {Math.round(effKing.dmgPer1kGold).toLocaleString()} 딜/1kG
                   </div>
                 </div>
               </div>

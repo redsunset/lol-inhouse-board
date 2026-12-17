@@ -61,7 +61,18 @@ export interface PlayerMatchStats {
   enemyMissingPings: number;
   totalPings: number;
 
+  /** 일반 아이템 슬롯 (최대 6칸, ITEM0~ITEM5) */
   items: number[];
+  /** 장신구 / 와드 슬롯 (ITEM6) */
+  trinket?: number;
+  /** 소환사 주문 ID [D, F] (리플레이에 포함된 경우) */
+  summonerSpells?: [number, number];
+  /** 핵심 룬 ID (KEYSTONE_ID / PERK0) */
+  keystoneId?: number;
+  /** 주 룬 빌드 ID (PERK_PRIMARY_STYLE) */
+  primaryRuneStyle?: number;
+  /** 보조 룬 빌드 ID (PERK_SUB_STYLE) */
+  subRuneStyle?: number;
 }
 
 export interface ParsedMatch {
@@ -115,8 +126,6 @@ export interface PlayerEfficiencyMetrics {
   damageShare: number;
   /** 팀 내 골드 비중 (%) */
   goldShare: number;
-  /** 딜 비중 / 골드 비중 (1.0 이상이면 가성비 우수) */
-  efficiencyRatio: number;
   /** 킬 관여율 (%) */
   killParticipation: number;
   /** 회색화면 지분율 (전체 게임 시간 중 사망 상태 비율, %) */
@@ -160,7 +169,6 @@ export interface PlayerAggregate {
   avgDamage: number;
   avgGold: number;
   avgDmgPer1kGold: number;
-  avgEfficiencyRatio: number;
   avgDeadTimeRatio: number;
   avgVisionScore: number;
   avgControlWards: number;

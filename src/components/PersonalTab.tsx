@@ -11,7 +11,7 @@ import {
 import type { PersonalSummary } from '../lib/personalAnalytics';
 import { formatDuration, formatKda, POSITION_LABELS } from '../lib/analytics';
 import { NO_MY_ACCOUNT_OVERRIDE } from '../lib/myAccounts';
-import { ChampionIcon, ItemIconRow } from './LoLAssets';
+import { ChampionIcon, ItemIconRow, SpellAndRuneStack } from './LoLAssets';
 
 interface PersonalTabProps {
   summary: PersonalSummary;
@@ -179,16 +179,14 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
 
             <div className="rounded-xl bg-slate-900/80 border border-slate-800 p-4">
               <div className="flex items-center justify-between text-xs text-slate-400">
-                <span>골드 가성비 (1kG당 딜)</span>
+                <span>1,000골드당 딜량</span>
                 <Flame className="w-4 h-4 text-emerald-400" />
               </div>
-              <div className="mt-2 flex items-baseline gap-2">
+              <div className="mt-2 flex items-baseline gap-1.5">
                 <span className="text-2xl font-bold font-mono text-emerald-300">
                   {Math.round(summary.avgDmgPer1kGold).toLocaleString()}
                 </span>
-                <span className="text-xs font-mono text-slate-400">
-                  ({summary.avgEfficiencyRatio.toFixed(2)}x)
-                </span>
+                <span className="text-xs font-mono text-slate-500">딜/1kG</span>
               </div>
               <div className="mt-1 text-[11px] text-slate-500">
                 평균 딜량 {Math.round(summary.avgDamage).toLocaleString()}
@@ -316,7 +314,7 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
                     <th className="py-2.5 px-3">전적 / 승률</th>
                     <th className="py-2.5 px-3">KDA</th>
                     <th className="py-2.5 px-3">평균 딜량</th>
-                    <th className="py-2.5 px-3">1k골드당 딜 (효율)</th>
+                    <th className="py-2.5 px-3">1k골드당 딜</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60 whitespace-nowrap">
@@ -357,9 +355,6 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
                         <span className="font-bold text-emerald-300">
                           {Math.round(c.avgDmgPer1kGold).toLocaleString()}
                         </span>
-                        <span className="text-slate-500 ml-1.5">
-                          ({c.avgEfficiencyRatio.toFixed(2)}x)
-                        </span>
                       </td>
                     </tr>
                   ))}
@@ -395,14 +390,21 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
                         : 'bg-rose-950/20 border-rose-500/30 hover:border-rose-400/60'
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div
                         className={`w-1.5 self-stretch rounded-full shrink-0 ${
                           me.win ? 'bg-sky-400' : 'bg-rose-400'
                         }`}
                       />
                       <ChampionIcon champion={me.champion} size="lg" />
-                      <div className="min-w-0">
+                      <SpellAndRuneStack
+                        summonerSpells={me.summonerSpells}
+                        keystoneId={me.keystoneId}
+                        primaryRuneStyle={me.primaryRuneStyle}
+                        subRuneStyle={me.subRuneStyle}
+                        size="md"
+                      />
+                      <div className="min-w-0 ml-0.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             className={`text-xs font-extrabold whitespace-nowrap ${
@@ -460,8 +462,8 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-4 text-xs">
-                      <div className="font-mono whitespace-nowrap">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 text-xs shrink-0">
+                      <div className="font-mono whitespace-nowrap w-[124px] shrink-0">
                         <div className="font-bold text-white">
                           {me.kills} / <span className="text-rose-400">{me.deaths}</span> / {me.assists}
                         </div>
@@ -470,18 +472,18 @@ export const PersonalTab: React.FC<PersonalTabProps> = ({
                         </div>
                       </div>
 
-                      <div className="font-mono whitespace-nowrap">
+                      <div className="font-mono whitespace-nowrap w-[104px] shrink-0">
                         <div className="font-bold text-emerald-300">
                           {Math.round(metrics.dmgPer1kGold).toLocaleString()}/1kG
                         </div>
                         <div className="text-[11px] text-slate-400">
-                          효율 {metrics.efficiencyRatio.toFixed(2)}x · 시야 {me.visionScore}
+                          시야 {me.visionScore} · 핑와 {me.controlWardsBought}
                         </div>
                       </div>
 
-                      <ItemIconRow items={me.items} />
+                      <ItemIconRow items={me.items} trinket={me.trinket} />
 
-                      <ChevronRight className="w-4 h-4 text-slate-500 hidden sm:block" />
+                      <ChevronRight className="w-4 h-4 text-slate-500 hidden sm:block shrink-0" />
                     </div>
                   </div>
                 );

@@ -189,31 +189,97 @@ function seededRandom(seed: number): () => number {
 
 const SAMPLE_ITEMS_BY_POS: Record<Position, number[][]> = {
   TOP: [
-    [3078, 3053, 6333, 3047, 3065, 3340],
-    [6692, 3071, 6333, 3111, 3026, 3340],
-    [3068, 3075, 3065, 3047, 3143, 3340],
+    [3078, 3053, 6333, 3047, 3065, 3026],
+    [6692, 3071, 6333, 3111, 3026],
+    [3068, 3075, 3065, 3047, 3143, 3084],
   ],
   JUNGLE: [
-    [6692, 3071, 3053, 3111, 3026, 3364],
-    [3078, 3161, 6333, 3047, 3156, 3364],
-    [3068, 3084, 3075, 3111, 3065, 3364],
+    [6692, 3071, 3053, 3111, 3026],
+    [3078, 3161, 6333, 3047, 3156, 3026],
+    [3068, 3084, 3075, 3111],
   ],
   MIDDLE: [
-    [6655, 3089, 3157, 3020, 3135, 3363],
-    [3040, 3157, 3089, 3020, 3165, 3363],
-    [3152, 3157, 3089, 3020, 4645, 3364],
+    [6655, 3089, 3157, 3020, 3135, 4645],
+    [3040, 3157, 3089, 3020, 3165],
+    [3152, 3157, 3089, 3020, 4645],
   ],
   BOTTOM: [
-    [3031, 3094, 3036, 3006, 3072, 3363],
-    [6672, 3124, 3036, 3006, 3026, 3363],
-    [3508, 3031, 3036, 3006, 3072, 3363],
+    [3031, 3094, 3036, 3006, 3072, 3026],
+    [6672, 3124, 3036, 3006, 3026],
+    [3508, 3031, 3036, 3006, 3072],
   ],
   UTILITY: [
-    [3190, 3109, 3107, 3111, 2055, 3364],
-    [3504, 3107, 3222, 3158, 2055, 3364],
-    [3050, 3190, 3075, 3009, 2055, 3364],
+    [3190, 3109, 3107, 3111, 2055],
+    [3504, 3107, 3222, 3158],
+    [3050, 3190, 3075, 3009, 2055],
   ],
-  UNKNOWN: [[3078, 3053, 6333, 3047, 3065, 3340]],
+  UNKNOWN: [[3078, 3053, 6333, 3047, 3065]],
+};
+
+const SAMPLE_TRINKET_BY_POS: Record<Position, number[]> = {
+  TOP: [3340, 3364],
+  JUNGLE: [3364, 3340],
+  MIDDLE: [3363, 3364, 3340],
+  BOTTOM: [3363, 3340],
+  UTILITY: [3364],
+  UNKNOWN: [3340],
+};
+
+const SAMPLE_SPELLS_BY_POS: Record<Position, [number, number][]> = {
+  TOP: [
+    [4, 12],
+    [4, 14],
+    [6, 12],
+  ],
+  JUNGLE: [
+    [4, 11],
+    [6, 11],
+  ],
+  MIDDLE: [
+    [4, 12],
+    [4, 14],
+  ],
+  BOTTOM: [
+    [4, 7],
+    [4, 21],
+    [4, 1],
+  ],
+  UTILITY: [
+    [4, 14],
+    [4, 3],
+    [4, 7],
+  ],
+  UNKNOWN: [[4, 12]],
+};
+
+const SAMPLE_RUNES_BY_POS: Record<
+  Position,
+  { keystoneId: number; primaryRuneStyle: number; subRuneStyle: number }[]
+> = {
+  TOP: [
+    { keystoneId: 8010, primaryRuneStyle: 8000, subRuneStyle: 8400 },
+    { keystoneId: 8437, primaryRuneStyle: 8400, subRuneStyle: 8000 },
+  ],
+  JUNGLE: [
+    { keystoneId: 8010, primaryRuneStyle: 8000, subRuneStyle: 8300 },
+    { keystoneId: 8112, primaryRuneStyle: 8100, subRuneStyle: 8000 },
+  ],
+  MIDDLE: [
+    { keystoneId: 8112, primaryRuneStyle: 8100, subRuneStyle: 8200 },
+    { keystoneId: 8214, primaryRuneStyle: 8200, subRuneStyle: 8300 },
+    { keystoneId: 8229, primaryRuneStyle: 8200, subRuneStyle: 8000 },
+  ],
+  BOTTOM: [
+    { keystoneId: 8008, primaryRuneStyle: 8000, subRuneStyle: 8300 },
+    { keystoneId: 8005, primaryRuneStyle: 8000, subRuneStyle: 8200 },
+    { keystoneId: 8021, primaryRuneStyle: 8000, subRuneStyle: 8400 },
+  ],
+  UTILITY: [
+    { keystoneId: 8439, primaryRuneStyle: 8400, subRuneStyle: 8300 },
+    { keystoneId: 8465, primaryRuneStyle: 8400, subRuneStyle: 8200 },
+    { keystoneId: 8214, primaryRuneStyle: 8200, subRuneStyle: 8400 },
+  ],
+  UNKNOWN: [{ keystoneId: 8010, primaryRuneStyle: 8000, subRuneStyle: 8400 }],
 };
 
 const POSITIONS: Position[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
@@ -389,6 +455,16 @@ function createPlayerStats(
       ? Math.round(14 + rand() * 18)
       : Math.round(2 + rand() * 9);
 
+  const runePreset =
+    SAMPLE_RUNES_BY_POS[position][Math.floor(rand() * SAMPLE_RUNES_BY_POS[position].length)] ??
+    SAMPLE_RUNES_BY_POS.UNKNOWN[0];
+  const spellPreset =
+    SAMPLE_SPELLS_BY_POS[position][Math.floor(rand() * SAMPLE_SPELLS_BY_POS[position].length)] ??
+    SAMPLE_SPELLS_BY_POS.UNKNOWN[0];
+  const trinketPreset =
+    SAMPLE_TRINKET_BY_POS[position][Math.floor(rand() * SAMPLE_TRINKET_BY_POS[position].length)] ??
+    3340;
+
   return {
     name: member.name,
     tagLine: member.tagLine,
@@ -432,6 +508,11 @@ function createPlayerStats(
       SAMPLE_ITEMS_BY_POS[position][
         Math.floor(rand() * SAMPLE_ITEMS_BY_POS[position].length)
       ] ?? [],
+    trinket: trinketPreset,
+    summonerSpells: spellPreset,
+    keystoneId: runePreset.keystoneId,
+    primaryRuneStyle: runePreset.primaryRuneStyle,
+    subRuneStyle: runePreset.subRuneStyle,
   };
 }
 

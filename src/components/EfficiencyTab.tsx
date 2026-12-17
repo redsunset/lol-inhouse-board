@@ -20,13 +20,9 @@ export const EfficiencyTab: React.FC<EfficiencyTabProps> = ({ summary }) => {
   return (
     <div className="space-y-6">
       <div className="rounded-xl bg-slate-900/70 border border-amber-500/25 p-4 text-xs text-slate-300 leading-relaxed">
-        <strong className="text-amber-300">가성비 지수란?</strong> 단순 총 딜량이 아니라{' '}
-        <span className="text-white font-semibold">1,000골드당 챔피언 딜량</span>과{' '}
-        <span className="text-white font-semibold">팀 내 딜 비중 ÷ 팀 내 골드 비중(효율 배수)</span>
-        을 함께 계산합니다. <span className="text-emerald-400 font-semibold">1.15x 이상</span>이면
-        적은 자원으로 캐리하는 고효율 플레이어,{' '}
-        <span className="text-rose-400 font-semibold">0.85x 이하</span>면 골드를 많이 먹고 딜을
-        덜 넣은 <strong>먹튀 주의보</strong> 구간입니다.
+        <strong className="text-amber-300">1,000골드당 딜량이란?</strong> 단순 총 딜량이 아니라{' '}
+        <span className="text-white font-semibold">획득한 1,000골드당 챔피언에게 넣은 딜량</span>을
+        비교합니다. 같은 골드를 먹었을 때 누가 더 많은 화력을 뿜어내는지 한눈에 확인할 수 있습니다.
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -44,8 +40,7 @@ export const EfficiencyTab: React.FC<EfficiencyTabProps> = ({ summary }) => {
             {byDmgPer1k.map((p, idx) => {
               const pct = (p.avgDmgPer1kGold / maxDmgPer1k) * 100;
               const isSup = p.favoritePositions[0]?.position === 'UTILITY';
-              const isGreedy = !isSup && p.avgEfficiencyRatio < 0.85;
-              const isMonster = !isSup && p.avgEfficiencyRatio >= 1.15;
+              const isTopDealer = !isSup && idx === 0;
 
               return (
                 <div key={p.playerKey} className="space-y-1">
@@ -56,14 +51,9 @@ export const EfficiencyTab: React.FC<EfficiencyTabProps> = ({ summary }) => {
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 whitespace-nowrap shrink-0">
                         {POSITION_LABELS[p.favoritePositions[0]?.position ?? 'UNKNOWN']}
                       </span>
-                      {isMonster && (
+                      {isTopDealer && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 whitespace-nowrap shrink-0">
-                          🔥 가성비 괴물
-                        </span>
-                      )}
-                      {isGreedy && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 whitespace-nowrap shrink-0">
-                          💸 먹튀 주의
+                          🔥 1kG 딜 1위
                         </span>
                       )}
                     </div>
@@ -71,19 +61,15 @@ export const EfficiencyTab: React.FC<EfficiencyTabProps> = ({ summary }) => {
                       <span className="font-bold text-white">
                         {Math.round(p.avgDmgPer1kGold).toLocaleString()}
                       </span>
-                      <span className="text-slate-500 ml-1.5">
-                        ({p.avgEfficiencyRatio.toFixed(2)}x)
-                      </span>
+                      <span className="text-slate-500 ml-1">딜/1kG</span>
                     </div>
                   </div>
                   <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all ${
-                        isGreedy
-                          ? 'bg-gradient-to-r from-rose-600 to-rose-400'
-                          : isMonster
-                            ? 'bg-gradient-to-r from-emerald-600 to-emerald-400'
-                            : 'bg-gradient-to-r from-sky-600 to-sky-400'
+                        isTopDealer
+                          ? 'bg-gradient-to-r from-emerald-600 to-emerald-400'
+                          : 'bg-gradient-to-r from-sky-600 to-sky-400'
                       }`}
                       style={{ width: `${Math.max(6, pct)}%` }}
                     />

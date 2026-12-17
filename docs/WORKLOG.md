@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-17 — 효율 배수 제거, 아이템 6+와드·스펠·룬 표시 및 통합 전적 정렬 수정
+
+### 핵심 결론 & 설계 결정
+1. **효율 배수(`efficiencyRatio`) 제거 · `1k골드당 딜량` 단일화**
+   - 팀 5인 기준 `딜 비중 ÷ 골드 비중` 배수는 서폿 포함 편향과 포지션 차이로 `1.0x = 보통` 직관과 어긋나므로 전면 제거하고 `1,000골드당 딜량`만 유지.
+2. **전적 칸 확장: 아이템 6칸 + 장신구(와드) + 스펠 & 룬**
+   - `roflParser.ts`에서 `ITEM0~5`(일반 6칸)와 `ITEM6`(`trinket`), `KEYSTONE_ID`/`PERK0`, `PERK_PRIMARY_STYLE`, `PERK_SUB_STYLE`, 소환사 주문 ID를 분리 추출.
+   - `ddragon.ts`에 스펠 아이콘·한글명 매핑, `runesReforged.json` 캐싱(+기본 폴백 맵), 장신구(와드) 이름 매핑 추가.
+   - `LoLAssets.tsx`에 `SpellAndRuneStack`과 6+1 고정 슬롯 `ItemIconRow`(기존 저장 데이터 장신구 자동 분리 호환 포함) 구현.
+3. **통합 전적 오른쪽 밀림 버그 해결**
+   - `ItemIconRow`의 빈 슬롯 고정 폭 렌더링 + `PersonalTab.tsx` 경기 카드 KDA/1kG 열 고정 폭(`w-[124px]`, `w-[104px]`)으로 아이템 개수와 무관하게 세로 정렬 유지.
+
+### 주요 변경 파일
+- 수정: `src/types/rofl.ts`, `src/lib/roflParser.ts`, `src/lib/ddragon.ts`, `src/lib/analytics.ts`, `src/lib/personalAnalytics.ts`, `src/lib/sampleData.ts`, `src/components/LoLAssets.tsx`, `src/components/OverviewTab.tsx`, `src/components/EfficiencyTab.tsx`, `src/components/MatchDetailTab.tsx`, `src/components/PersonalTab.tsx`
+
+---
+
 ## 2026-12-17 — 리플레이 내용 기반 중복 차단 보강 & JSON 불러오기 대상 세션 선택 모달
 
 ### 핵심 결론 & 설계 결정

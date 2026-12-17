@@ -43,7 +43,6 @@ export interface PersonalChampionStat {
   kda: number;
   avgDamage: number;
   avgDmgPer1kGold: number;
-  avgEfficiencyRatio: number;
 }
 
 export interface PersonalSummary {
@@ -58,7 +57,6 @@ export interface PersonalSummary {
   avgDamage: number;
   avgGold: number;
   avgDmgPer1kGold: number;
-  avgEfficiencyRatio: number;
   avgDeadTimeRatio: number;
   avgVisionScore: number;
   avgControlWards: number;
@@ -107,7 +105,6 @@ export function aggregatePersonalStats(
       avgDamage: 0,
       avgGold: 0,
       avgDmgPer1kGold: 0,
-      avgEfficiencyRatio: 1,
       avgDeadTimeRatio: 0,
       avgVisionScore: 0,
       avgControlWards: 0,
@@ -130,7 +127,6 @@ export function aggregatePersonalStats(
   let damage = 0;
   let gold = 0;
   let dmgPer1kSum = 0;
-  let effSum = 0;
   let deadRatioSum = 0;
   let visionSum = 0;
   let pinkSum = 0;
@@ -157,7 +153,6 @@ export function aggregatePersonalStats(
       a: number;
       dmg: number;
       dmg1k: number;
-      eff: number;
     }
   >();
 
@@ -169,7 +164,6 @@ export function aggregatePersonalStats(
     damage += me.damageToChampions;
     gold += me.goldEarned;
     dmgPer1kSum += metrics.dmgPer1kGold;
-    effSum += metrics.efficiencyRatio;
     deadRatioSum += metrics.deadTimeRatio;
     visionSum += me.visionScore;
     pinkSum += me.controlWardsBought;
@@ -213,7 +207,6 @@ export function aggregatePersonalStats(
       a: 0,
       dmg: 0,
       dmg1k: 0,
-      eff: 0,
     };
     ch.games++;
     if (me.win) ch.wins++;
@@ -222,7 +215,6 @@ export function aggregatePersonalStats(
     ch.a += me.assists;
     ch.dmg += me.damageToChampions;
     ch.dmg1k += metrics.dmgPer1kGold;
-    ch.eff += metrics.efficiencyRatio;
     champMap.set(me.champion, ch);
   }
 
@@ -262,7 +254,6 @@ export function aggregatePersonalStats(
       kda: (v.k + v.a) / Math.max(1, v.d),
       avgDamage: v.dmg / v.games,
       avgDmgPer1kGold: v.dmg1k / v.games,
-      avgEfficiencyRatio: v.eff / v.games,
     }))
     .sort((a, b) => b.games - a.games || b.winRate - a.winRate);
 
@@ -278,7 +269,6 @@ export function aggregatePersonalStats(
     avgDamage: damage / totalGames,
     avgGold: gold / totalGames,
     avgDmgPer1kGold: dmgPer1kSum / totalGames,
-    avgEfficiencyRatio: effSum / totalGames,
     avgDeadTimeRatio: deadRatioSum / totalGames,
     avgVisionScore: visionSum / totalGames,
     avgControlWards: pinkSum / totalGames,

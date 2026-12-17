@@ -260,9 +260,29 @@ function normalizePlayer(raw: RawPlayerStat): PlayerMatchStats {
     toNum(raw.PUSH_PINGS) +
     toNum(raw.VISION_CLEARED_PINGS);
 
-  const items = [0, 1, 2, 3, 4, 5, 6]
+  const items = [0, 1, 2, 3, 4, 5]
     .map((idx) => toNum(raw[`ITEM${idx}`]))
     .filter((id) => id > 0);
+  const trinket = toNum(raw.ITEM6);
+
+  const spell1 =
+    toNum(raw.SUMMONER_SPELL_1) ||
+    toNum(raw.SPELL1_ID) ||
+    toNum(raw.SUMMONER1_ID) ||
+    toNum(raw.SPELL1) ||
+    toNum(raw.spell1Id);
+  const spell2 =
+    toNum(raw.SUMMONER_SPELL_2) ||
+    toNum(raw.SPELL2_ID) ||
+    toNum(raw.SUMMONER2_ID) ||
+    toNum(raw.SPELL2) ||
+    toNum(raw.spell2Id);
+  const summonerSpells: [number, number] | undefined =
+    spell1 > 0 || spell2 > 0 ? [spell1, spell2] : undefined;
+
+  const keystoneId = toNum(raw.KEYSTONE_ID) || toNum(raw.PERK0) || undefined;
+  const primaryRuneStyle = toNum(raw.PERK_PRIMARY_STYLE) || undefined;
+  const subRuneStyle = toNum(raw.PERK_SUB_STYLE) || undefined;
 
   return {
     name,
@@ -311,6 +331,11 @@ function normalizePlayer(raw: RawPlayerStat): PlayerMatchStats {
     enemyMissingPings,
     totalPings,
     items,
+    trinket,
+    summonerSpells,
+    keystoneId,
+    primaryRuneStyle,
+    subRuneStyle,
   };
 }
 
