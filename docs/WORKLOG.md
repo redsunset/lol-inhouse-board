@@ -28,7 +28,7 @@
 ### 주요 변경 파일
 - 파서/엔진/저장소: `src/types/rofl.ts`, `src/lib/roflParser.ts`, `src/lib/analytics.ts`, `src/lib/personalAnalytics.ts`, `src/lib/storage.ts`, `src/lib/myAccounts.ts`, `src/lib/ddragon.ts`, `src/lib/router.ts`, `src/lib/sampleData.ts`
 - UI 컴포넌트: `src/App.tsx`, `src/components/DropZoneHeader.tsx`, `src/components/OverviewTab.tsx`, `src/components/EfficiencyTab.tsx`, `src/components/SynergyTab.tsx`, `src/components/ChampionsTab.tsx`, `src/components/MatchDetailTab.tsx`, `src/components/PersonalTab.tsx`, `src/components/MyAccountsModal.tsx`, `src/components/LoLAssets.tsx`
-- 배포/문서: `.github/workflows/deploy.yml`, `README.md`, `CHANGELOG.md`, `AGENTS.md`
+- 배포/문서: `.github/workflows/deploy.yml`, `README.md`, `docs/CHANGELOG.md`, `AGENTS.md`
 
 ### 다음 할 일 (후보)
 - [ ] 실제 최신 패치 `.rofl` 파일로 실전 파싱 테스트 및 누락 필드/예외 챔피언명 보강
